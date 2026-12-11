@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Register · Realtime DevBoard</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+    <link rel="stylesheet" href="/auth.css">
+    <script type="module" src="/auth.js"></script>
+</head>
+<body>
+<main class="auth">
+    <div class="auth-wrap">
+        <div class="brand">
+            <span class="brand-mark"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6 2 12l6 6m8-12 6 6-6 6m-2-15-4 18"/></svg></span>
+            <span class="brand-name">Realtime DevBoard</span>
+        </div>
+        <div class="panel">
+            <nav class="tabs" aria-label="Account screens">
+                <a class="tab" href="/login">Log in</a>
+                <a class="tab" href="/register" aria-current="page">Register</a>
+                <a class="tab" href="/join">Join as a guest</a>
+            </nav>
+            <div class="panel-body">
+                <h1>Create your account</h1>
+                <p class="lead">Start sketching ideas and sharing code with your team.</p>
+
+                <!-- UI only for now: registration is not connected to the server yet. -->
+                <form id="register-form" class="form" novalidate data-csrf="{{CSRF}}">
+                    <div class="field">
+                        <label for="reg-username">Username</label>
+                        <input id="reg-username" name="username" class="input" required maxlength="40" autocomplete="username" placeholder="Your username">
+                        <p id="reg-username-error" class="field-error" hidden></p>
+                    </div>
+                    <div class="field">
+                        <label for="reg-password">Password</label>
+                        <input id="reg-password" name="password" class="input" type="password" required autocomplete="new-password" placeholder="At least 8 characters">
+                        <p id="reg-password-error" class="field-error" hidden></p>
+                    </div>
+                    <div class="field">
+                        <label for="reg-repeat">Repeat password</label>
+                        <input id="reg-repeat" name="repeat" class="input" type="password" required autocomplete="new-password" placeholder="Repeat your password">
+                        <p id="reg-repeat-error" class="field-error" hidden></p>
+                    </div>
+                    <button class="btn btn-primary btn-block" type="submit">Create account</button>
+                    <p id="register-notice" class="notice" role="status" hidden></p>
+                </form>
+
+                <div class="links">
+                    <a class="btn btn-quiet" href="/login">
+                        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m6-6-6 6 6 6"/></svg>
+                        Back to log in
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</main>
+</body>
+</html>

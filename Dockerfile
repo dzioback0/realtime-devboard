@@ -13,7 +13,7 @@ COPY .mvn .mvn
 COPY mvnw pom.xml ./
 RUN sh mvnw -B -q dependency:go-offline
 COPY src src
-COPY --from=client /build/src/main/resources/static/app.js src/main/resources/static/app.js
+COPY --from=client /build/src/main/resources/static/app.js /build/src/main/resources/static/auth.js src/main/resources/static/
 RUN sh mvnw -B -q package -DskipTests
 
 # 3) Runtime: JRE + docker CLI. The CLI talks to the host daemon through the mounted socket and starts

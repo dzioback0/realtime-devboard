@@ -508,7 +508,14 @@ async function newBoard() {
     await loadBoards(board.id);
 }
 
+/** Spring Security logs out only on POST with the CSRF token (a GET link would be a cross-site logout risk). */
+async function logout() {
+    await fetch('/logout', {method: 'POST', headers: {'X-XSRF-TOKEN': csrfToken()}});
+    location.href = '/login?logout';
+}
+
 async function start() {
+    $<HTMLButtonElement>('logout').addEventListener('click', () => logout().catch(showError));
     const me = await api<{ username: string }>('GET', '/api/me');
     $<HTMLElement>('user').textContent = me.username;
     select.addEventListener('change', () => openBoard(Number(select.value)).catch(showError));

@@ -13,16 +13,18 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 
-/** Server-side sessions with form login; no public registration (demo accounts are seeded). */
+/** Server-side sessions with form login on our own /login page; registration is not connected yet (demo accounts are seeded). */
 @Configuration
 public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http.authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/health", "/login", "/error").permitAll()
+                        // our own account pages (AuthPageController) and the files they load
+                        .requestMatchers("/api/health", "/login", "/register", "/join", "/auth.css", "/auth.js", "/error").permitAll()
                         .anyRequest().authenticated())
-                .formLogin(form -> form.defaultSuccessUrl("/", true))
+                // POST /login is still handled by Spring Security; only the page is ours
+                .formLogin(form -> form.loginPage("/login").defaultSuccessUrl("/", true))
                 .logout(logout -> logout.logoutSuccessUrl("/login?logout"))
                 // SPA mode: token is sent by the TypeScript client in the X-XSRF-TOKEN header
                 .csrf(csrf -> csrf.spa())
