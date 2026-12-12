@@ -5,6 +5,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
 import java.util.concurrent.CompletionException;
@@ -29,11 +30,15 @@ class BoardApiTest {
     BoardRepository boards;
     @Autowired
     BoardElementRepository elements;
+    @Autowired
+    JdbcTemplate jdbc;
 
     long alphaBoard;
     long betaBoard;
     long betaElement;
     long betaWorkspace;
+    long alphaWorkspace;
+    long alphaCode;
 
     @BeforeEach
     void ids() {
@@ -41,7 +46,10 @@ class BoardApiTest {
         Board beta = boards.findAll().stream().filter(b -> b.getName().equals("Beta secret board")).findFirst().orElseThrow();
         betaBoard = beta.getId();
         betaElement = elements.findByBoardIdOrderById(betaBoard).getFirst().getId();
-        betaWorkspace = boards.findByIdAndWorkspace_Members_Username(betaBoard, "bob").orElseThrow().getWorkspace().getId();
+        betaWorkspace = boards.findAccessible(betaBoard, "bob").orElseThrow().getWorkspace().getId();
+        alphaWorkspace = boards.findAccessible(alphaBoard, "alice").orElseThrow().getWorkspace().getId();
+        alphaCode = elements.findByBoardIdOrderById(alphaBoard).stream().filter(e -> e.getType() == ElementType.CODE)
+                .findFirst().orElseThrow().getId();
     }
 
     @Test
@@ -50,6 +58,33 @@ class BoardApiTest {
         assertThat(anon.send("GET", "/api/workspaces", null).statusCode()).isEqualTo(401);
         assertThat(anon.send("GET", "/api/health", null).body()).contains("UP");
         assertThatThrownBy(() -> TestSession.login(port, "alice", "wrong")).hasMessageContaining("Login failed");
+    }
+
+    // Stateless app: the logged-in session is a database row (Spring Session JDBC), not memory of this JVM
+    @Test
+    void loginSessionIsStoredInTheDatabase() throws Exception {
+        TestSession alice = TestSession.login(port, "alice", PASSWORD);
+        assertThat(alice.send("GET", "/api/me", null).statusCode()).isEqualTo(200);
+        Integer rows = jdbc.queryForObject("SELECT COUNT(*) FROM SPRING_SESSION WHERE PRINCIPAL_NAME = ?", Integer.class, "alice");
+        assertThat(rows).isPositive();
+    }
+
+    // Roles inside one workspace: a guest may look and edit but not run code or create boards;
+    // a member may create boards. No Docker needed: the guest's run is refused before execution.
+    @Test
+    void roleDecidesWhatAMemberMayDo() throws Exception {
+        TestSession carol = TestSession.login(port, "carol", PASSWORD);
+        assertThat(carol.send("GET", "/api/workspaces", null).body()).contains("\"role\":\"GUEST\"");
+        assertThat(carol.send("GET", "/api/boards/" + alphaBoard, null).statusCode()).isEqualTo(200);
+        assertThat(carol.send("POST", "/api/boards/" + alphaBoard + "/elements/" + alphaCode + "/run", null).statusCode())
+                .isEqualTo(403);
+        assertThat(carol.send("POST", "/api/workspaces/" + alphaWorkspace + "/boards", "{\"name\":\"Guest board\"}").statusCode())
+                .isEqualTo(403);
+
+        TestSession adam = TestSession.login(port, "adam", PASSWORD);
+        assertThat(adam.send("GET", "/api/workspaces", null).body()).contains("\"role\":\"MEMBER\"");
+        assertThat(adam.send("POST", "/api/workspaces/" + alphaWorkspace + "/boards", "{\"name\":\"Adam board\"}").statusCode())
+                .isEqualTo(201);
     }
 
     @Test

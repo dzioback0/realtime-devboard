@@ -14,10 +14,8 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Set;
-
 /**
- * Seeds two workspaces for the tenant-isolation demo, only into an empty database
+ * Seeds two workspaces with all three roles for the tenant-isolation and role demo, only into an empty database
  * (never overwrites existing data). The password comes from DEMO_PASSWORD, not from the repository.
  */
 @Component
@@ -34,16 +32,19 @@ public class DemoData implements ApplicationRunner {
 
     private final AppUserRepository users;
     private final WorkspaceRepository workspaces;
+    private final MembershipRepository memberships;
     private final BoardRepository boards;
     private final BoardElementRepository elements;
     private final PasswordEncoder encoder;
     private final String demoPassword;
 
-    public DemoData(AppUserRepository users, WorkspaceRepository workspaces, BoardRepository boards,
+    public DemoData(AppUserRepository users, WorkspaceRepository workspaces, MembershipRepository memberships,
+                    BoardRepository boards,
                     BoardElementRepository elements, PasswordEncoder encoder,
                     @Value("${devboard.demo-password:}") String demoPassword) {
         this.users = users;
         this.workspaces = workspaces;
+        this.memberships = memberships;
         this.boards = boards;
         this.elements = elements;
         this.encoder = encoder;
@@ -64,15 +65,20 @@ public class DemoData implements ApplicationRunner {
         AppUser alice = users.save(new AppUser("alice", hash));
         AppUser adam = users.save(new AppUser("adam", hash));
         AppUser bob = users.save(new AppUser("bob", hash));
+        AppUser carol = users.save(new AppUser("carol", hash));
 
-        Workspace alpha = workspaces.save(new Workspace("Team Alpha", Set.of(alice, adam)));
-        Workspace beta = workspaces.save(new Workspace("Team Beta", Set.of(bob)));
+        Workspace alpha = workspaces.save(new Workspace("Team Alpha"));
+        Workspace beta = workspaces.save(new Workspace("Team Beta"));
+        memberships.save(new Membership(alpha, alice, WorkspaceRole.OWNER));
+        memberships.save(new Membership(alpha, adam, WorkspaceRole.MEMBER));
+        memberships.save(new Membership(alpha, carol, WorkspaceRole.GUEST));
+        memberships.save(new Membership(beta, bob, WorkspaceRole.OWNER));
 
         Board alphaBoard = boards.save(new Board(alpha, "Alpha board"));
         elements.save(new BoardElement(alphaBoard, ElementType.TEXT, 40, 40, 260, 90, "Paspausk Run ant Java bloko"));
         elements.save(new BoardElement(alphaBoard, ElementType.CODE, 40, 160, 460, 300, HELLO));
         Board betaBoard = boards.save(new Board(beta, "Beta secret board"));
         elements.save(new BoardElement(betaBoard, ElementType.TEXT, 40, 40, 260, 90, "Beta only"));
-        log.info("Demo data created: alice, adam (Team Alpha), bob (Team Beta)");
+        log.info("Demo data created: Team Alpha (alice owner, adam member, carol guest), Team Beta (bob owner)");
     }
 }

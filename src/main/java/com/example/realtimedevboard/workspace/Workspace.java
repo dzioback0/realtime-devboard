@@ -5,13 +5,11 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinTable;
-import jakarta.persistence.ManyToMany;
 
-import java.util.HashSet;
-import java.util.Set;
-
-/** The tenant. Access to everything below it (boards, elements, runs) is decided by membership. */
+/**
+ * The tenant. Access to everything below it (boards, elements, runs) is decided by {@link Membership}:
+ * whether you are a member, and with which {@link WorkspaceRole}.
+ */
 @Entity
 public class Workspace {
 
@@ -22,16 +20,11 @@ public class Workspace {
     @Column(nullable = false)
     private String name;
 
-    @ManyToMany
-    @JoinTable(name = "workspace_member")
-    private Set<AppUser> members = new HashSet<>();
-
     protected Workspace() {
     }
 
-    public Workspace(String name, Set<AppUser> members) {
+    public Workspace(String name) {
         this.name = name;
-        this.members = members;
     }
 
     public Long getId() {

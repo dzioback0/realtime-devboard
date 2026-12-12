@@ -53,7 +53,7 @@ public class BoardSocketHandler extends TextWebSocketHandler implements Handshak
             response.setStatusCode(HttpStatus.BAD_REQUEST);
             return false;
         }
-        if (user == null || boards.findByIdAndWorkspace_Members_Username(boardId, user.getName()).isEmpty()) {
+        if (user == null || boards.findAccessible(boardId, user.getName()).isEmpty()) {
             response.setStatusCode(HttpStatus.FORBIDDEN);
             return false;
         }

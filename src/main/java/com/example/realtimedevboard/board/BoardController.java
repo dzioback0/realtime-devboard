@@ -2,8 +2,11 @@ package com.example.realtimedevboard.board;
 
 import com.example.realtimedevboard.execution.ExecutionResult;
 import com.example.realtimedevboard.execution.ExecutionService;
+import com.example.realtimedevboard.workspace.Membership;
+import com.example.realtimedevboard.workspace.MembershipRepository;
+import com.example.realtimedevboard.workspace.Permission;
 import com.example.realtimedevboard.workspace.Workspace;
-import com.example.realtimedevboard.workspace.WorkspaceRepository;
+import com.example.realtimedevboard.workspace.WorkspaceRole;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
@@ -31,6 +34,7 @@ import java.util.Set;
 /**
  * Every endpoint resolves the board through the caller's workspace memberships; a client-supplied id
  * of another tenant's board/workspace gives 404 (same as non-existent, so ids do not leak).
+ * A member whose role lacks the permission for the action gets 403 (they already know the board exists).
  * Concurrent edits: last write wins per whole element; every change is broadcast to the board's sockets.
  */
 @RestController
@@ -39,15 +43,15 @@ public class BoardController {
 
     static final Set<String> SHAPE_KINDS = Set.of("RECT", "CIRCLE");
 
-    private final WorkspaceRepository workspaces;
+    private final MembershipRepository memberships;
     private final BoardRepository boards;
     private final BoardElementRepository elements;
     private final ExecutionService execution;
     private final BoardSocketHandler sockets;
 
-    public BoardController(WorkspaceRepository workspaces, BoardRepository boards, BoardElementRepository elements,
+    public BoardController(MembershipRepository memberships, BoardRepository boards, BoardElementRepository elements,
                            ExecutionService execution, BoardSocketHandler sockets) {
-        this.workspaces = workspaces;
+        this.memberships = memberships;
         this.boards = boards;
         this.elements = elements;
         this.execution = execution;
@@ -57,10 +61,15 @@ public class BoardController {
     record BoardSummary(Long id, String name) {
     }
 
-    record WorkspaceView(Long id, String name, List<BoardSummary> boards) {
+    record WorkspaceView(Long id, String name, WorkspaceRole role, List<BoardSummary> boards) {
     }
 
-    record BoardView(Long id, String name, Long workspaceId, String workspaceName, List<BoardElement> elements) {
+    record BoardView(Long id, String name, Long workspaceId, String workspaceName, WorkspaceRole role,
+                     List<BoardElement> elements) {
+    }
+
+    /** A board the caller may use, and the caller's role in its workspace. */
+    private record Access(Board board, WorkspaceRole role) {
     }
 
     record NewBoard(@NotBlank @Size(max = 100) String name) {
@@ -83,9 +92,12 @@ public class BoardController {
     @GetMapping("/workspaces")
     @Transactional(readOnly = true)
     List<WorkspaceView> myWorkspaces(Principal user) {
-        return workspaces.findByMembers_UsernameOrderById(user.getName()).stream()
-                .map(w -> new WorkspaceView(w.getId(), w.getName(), boards.findByWorkspaceIdOrderById(w.getId()).stream()
-                        .map(b -> new BoardSummary(b.getId(), b.getName())).toList()))
+        return memberships.findMine(user.getName()).stream()
+                .map(m -> {
+                    Workspace w = m.getWorkspace();
+                    return new WorkspaceView(w.getId(), w.getName(), m.getRole(), boards.findByWorkspaceIdOrderById(w.getId())
+                            .stream().map(b -> new BoardSummary(b.getId(), b.getName())).toList());
+                })
                 .toList();
     }
 
@@ -93,25 +105,27 @@ public class BoardController {
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
     BoardSummary createBoard(@PathVariable Long workspaceId, @Valid @RequestBody NewBoard request, Principal user) {
-        Workspace workspace = workspaces.findByIdAndMembers_Username(workspaceId, user.getName())
+        Membership membership = memberships.findByWorkspace_IdAndUser_Username(workspaceId, user.getName())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        Board board = boards.save(new Board(workspace, request.name().strip()));
+        require(membership.getRole(), Permission.MANAGE_BOARDS);
+        Board board = boards.save(new Board(membership.getWorkspace(), request.name().strip()));
         return new BoardSummary(board.getId(), board.getName());
     }
 
     @GetMapping("/boards/{boardId}")
     @Transactional(readOnly = true)
     BoardView board(@PathVariable Long boardId, Principal user) {
-        Board board = accessibleBoard(boardId, user);
+        Access access = access(boardId, user, Permission.VIEW);
+        Board board = access.board();
         return new BoardView(board.getId(), board.getName(), board.getWorkspace().getId(),
-                board.getWorkspace().getName(), elements.findByBoardIdOrderById(boardId));
+                board.getWorkspace().getName(), access.role(), elements.findByBoardIdOrderById(boardId));
     }
 
     @PostMapping("/boards/{boardId}/elements")
     @ResponseStatus(HttpStatus.CREATED)
     @Transactional
     BoardElement addElement(@PathVariable Long boardId, @Valid @RequestBody ElementRequest r, Principal user) {
-        Board board = accessibleBoard(boardId, user);
+        Board board = access(boardId, user, Permission.EDIT).board();
         requireValidKindFields(r.type(), r);
         BoardElement element = new BoardElement(board, r.type(), 0, 0, 20, 20, null);
         apply(element, r, boardId);
@@ -124,7 +138,7 @@ public class BoardController {
     @Transactional
     BoardElement updateElement(@PathVariable Long boardId, @PathVariable Long elementId,
                                @Valid @RequestBody ElementRequest r, Principal user) {
-        BoardElement element = accessibleElement(boardId, elementId, user);
+        BoardElement element = accessibleElement(boardId, elementId, user, Permission.EDIT);
         requireValidKindFields(element.getType(), r);
         apply(element, r, boardId);
         sockets.publish(boardId, Map.of("type", "upsert", "element", element));
@@ -135,14 +149,14 @@ public class BoardController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Transactional
     void deleteElement(@PathVariable Long boardId, @PathVariable Long elementId, Principal user) {
-        elements.delete(accessibleElement(boardId, elementId, user));
+        elements.delete(accessibleElement(boardId, elementId, user, Permission.EDIT));
         sockets.publish(boardId, Map.of("type", "delete", "id", elementId));
     }
 
     /** Not transactional on purpose: execution may take ~25 s and must not hold a DB connection. */
     @PostMapping("/boards/{boardId}/elements/{elementId}/run")
     ExecutionResult run(@PathVariable Long boardId, @PathVariable Long elementId, Principal user) {
-        BoardElement element = accessibleElement(boardId, elementId, user);
+        BoardElement element = accessibleElement(boardId, elementId, user, Permission.RUN);
         if (element.getType() != ElementType.CODE) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only code elements can be run");
         }
@@ -187,13 +201,25 @@ public class BoardController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Arrow can only attach to an element of this board"));
     }
 
-    private Board accessibleBoard(Long boardId, Principal user) {
-        return boards.findByIdAndWorkspace_Members_Username(boardId, user.getName())
+    /** Not a member: 404 (the board might as well not exist). A member without the permission: 403. */
+    private Access access(Long boardId, Principal user, Permission needed) {
+        Board board = boards.findAccessible(boardId, user.getName())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        WorkspaceRole role = memberships.findByWorkspace_IdAndUser_Username(board.getWorkspace().getId(), user.getName())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND))
+                .getRole();
+        require(role, needed);
+        return new Access(board, role);
     }
 
-    private BoardElement accessibleElement(Long boardId, Long elementId, Principal user) {
-        accessibleBoard(boardId, user);
+    private static void require(WorkspaceRole role, Permission needed) {
+        if (!role.allows(needed)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Role " + role + " may not " + needed);
+        }
+    }
+
+    private BoardElement accessibleElement(Long boardId, Long elementId, Principal user, Permission needed) {
+        access(boardId, user, needed);
         return elements.findByIdAndBoardId(elementId, boardId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
     }

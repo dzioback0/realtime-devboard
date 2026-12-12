@@ -49,3 +49,8 @@ button:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2p
     pointer-events: auto; opacity: 0; }
 .el.ARROW:hover .handle, .el.ARROW:hover .delete, .el.ARROW .delete:focus-visible { opacity: 1; }
 .el.drop-target { outline: 2px dashed #2563eb; outline-offset: 3px; }
+
+/* role badge; a guest cannot run code or create boards (the server answers 403 anyway) */
+.role { padding: 2px 8px; border-radius: 999px; background: #efebff; color: #472da6; font-size: 12px; font-weight: 600; }
+.role:empty { display: none; }
+body[data-role="GUEST"] #new-board, body[data-role="GUEST"] .el .run { display: none; }

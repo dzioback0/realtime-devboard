@@ -27,17 +27,23 @@ interface BoardElement {
     lastRun: ExecutionResult | null;
 }
 
+/** The caller's role in a workspace; the server decides what each role may do (403 otherwise). */
+type Role = 'OWNER' | 'MEMBER' | 'GUEST';
+const ROLE_LABEL: Record<Role, string> = {OWNER: 'Savininkas', MEMBER: 'Narys', GUEST: 'Svečias'};
+
 interface BoardView {
     id: number;
     name: string;
     workspaceId: number;
     workspaceName: string;
+    role: Role;
     elements: BoardElement[];
 }
 
 interface WorkspaceView {
     id: number;
     name: string;
+    role: Role;
     boards: { id: number; name: string }[];
 }
 
@@ -455,6 +461,9 @@ async function openBoard(boardId: number) {
     socket = null;
     const board = await api<BoardView>('GET', `/api/boards/${boardId}`);
     current = board;
+    // Only hides what the role cannot do; the server enforces it anyway
+    document.body.dataset.role = board.role;
+    $<HTMLElement>('role').textContent = ROLE_LABEL[board.role];
     location.hash = `board=${board.id}`;
     select.value = String(board.id);
     boardEl.replaceChildren();
@@ -486,7 +495,7 @@ async function loadBoards(selectId?: number) {
     select.replaceChildren();
     for (const ws of workspaces) {
         const group = document.createElement('optgroup');
-        group.label = ws.name;
+        group.label = `${ws.name} · ${ROLE_LABEL[ws.role]}`;
         group.dataset.workspaceId = String(ws.id);
         for (const b of ws.boards) {
             group.append(new Option(b.name, String(b.id)));
