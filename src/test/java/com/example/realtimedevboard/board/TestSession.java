@@ -71,10 +71,16 @@ class TestSession {
                 .map(HttpCookie::getValue).findFirst().orElse(null);
     }
 
+    /** All cookies of this client as one Cookie header (the session cookie is named SESSION with Spring Session). */
+    String cookieHeader() {
+        return cookies.getCookieStore().getCookies().stream().map(c -> c.getName() + "=" + c.getValue())
+                .collect(java.util.stream.Collectors.joining("; "));
+    }
+
     /** Opens /ws/boards/{id}; received messages are queued. Fails (CompletionException) when the handshake is refused. */
     Socket connect(long boardId, String origin) {
         Socket socket = new Socket();
-        WebSocket.Builder builder = http.newWebSocketBuilder().header("Cookie", "JSESSIONID=" + cookie("JSESSIONID"));
+        WebSocket.Builder builder = http.newWebSocketBuilder().header("Cookie", cookieHeader());
         if (origin != null) {
             builder.header("Origin", origin);
         }
