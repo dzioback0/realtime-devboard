@@ -87,6 +87,22 @@ class BoardApiTest {
                 .isEqualTo(201);
     }
 
+    // Per-tenant configuration: only the owner changes the workspace plan; outsiders do not even see the workspace
+    @Test
+    void onlyTheOwnerChangesThePlan() throws Exception {
+        String plan = "/api/workspaces/" + alphaWorkspace + "/plan";
+        String toFree = "{\"plan\":\"FREE\"}";
+        TestSession alice = TestSession.login(port, "alice", PASSWORD);
+        assertThat(alice.send("GET", "/api/workspaces", null).body()).contains("\"plan\":\"PRO\"");
+        assertThat(TestSession.login(port, "adam", PASSWORD).send("PUT", plan, toFree).statusCode()).isEqualTo(403);
+        assertThat(TestSession.login(port, "carol", PASSWORD).send("PUT", plan, toFree).statusCode()).isEqualTo(403);
+        assertThat(TestSession.login(port, "bob", PASSWORD).send("PUT", plan, toFree).statusCode()).isEqualTo(404);
+
+        assertThat(alice.send("PUT", plan, toFree).statusCode()).isEqualTo(200);
+        assertThat(alice.send("GET", "/api/boards/" + alphaBoard, null).body()).contains("\"plan\":\"FREE\"");
+        assertThat(alice.send("PUT", plan, "{\"plan\":\"PRO\"}").statusCode()).isEqualTo(200);
+    }
+
     @Test
     void userSeesOnlyOwnWorkspaces() throws Exception {
         String alice = TestSession.login(port, "alice", PASSWORD).send("GET", "/api/workspaces", null).body();

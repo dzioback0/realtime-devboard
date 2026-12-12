@@ -67,8 +67,8 @@ public class DemoData implements ApplicationRunner {
         AppUser bob = users.save(new AppUser("bob", hash));
         AppUser carol = users.save(new AppUser("carol", hash));
 
-        Workspace alpha = workspaces.save(new Workspace("Team Alpha"));
-        Workspace beta = workspaces.save(new Workspace("Team Beta"));
+        Workspace alpha = workspaces.save(new Workspace("Team Alpha", Plan.PRO));
+        Workspace beta = workspaces.save(new Workspace("Team Beta", Plan.FREE));
         memberships.save(new Membership(alpha, alice, WorkspaceRole.OWNER));
         memberships.save(new Membership(alpha, adam, WorkspaceRole.MEMBER));
         memberships.save(new Membership(alpha, carol, WorkspaceRole.GUEST));
@@ -79,6 +79,6 @@ public class DemoData implements ApplicationRunner {
         elements.save(new BoardElement(alphaBoard, ElementType.CODE, 40, 160, 460, 300, HELLO));
         Board betaBoard = boards.save(new Board(beta, "Beta secret board"));
         elements.save(new BoardElement(betaBoard, ElementType.TEXT, 40, 40, 260, 90, "Beta only"));
-        log.info("Demo data created: Team Alpha (alice owner, adam member, carol guest), Team Beta (bob owner)");
+        log.info("Demo data created: Team Alpha PRO (alice owner, adam member, carol guest), Team Beta FREE (bob owner)");
     }
 }

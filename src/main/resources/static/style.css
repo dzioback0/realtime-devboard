@@ -54,3 +54,5 @@ button:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2p
 .role { padding: 2px 8px; border-radius: 999px; background: #efebff; color: #472da6; font-size: 12px; font-weight: 600; }
 .role:empty { display: none; }
 body[data-role="GUEST"] #new-board, body[data-role="GUEST"] .el .run { display: none; }
+.plan { padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dde3; font-size: 12px; font-weight: 600; }
+.plan:empty { display: none; }

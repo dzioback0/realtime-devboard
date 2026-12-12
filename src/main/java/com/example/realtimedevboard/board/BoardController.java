@@ -2,9 +2,12 @@ package com.example.realtimedevboard.board;
 
 import com.example.realtimedevboard.execution.ExecutionResult;
 import com.example.realtimedevboard.execution.ExecutionService;
+import com.example.realtimedevboard.execution.TenantQuota;
 import com.example.realtimedevboard.workspace.Membership;
 import com.example.realtimedevboard.workspace.MembershipRepository;
 import com.example.realtimedevboard.workspace.Permission;
+import com.example.realtimedevboard.workspace.Plan;
+import com.example.realtimedevboard.workspace.PlanProperties;
 import com.example.realtimedevboard.workspace.Workspace;
 import com.example.realtimedevboard.workspace.WorkspaceRole;
 import jakarta.validation.Valid;
@@ -48,28 +51,33 @@ public class BoardController {
     private final BoardElementRepository elements;
     private final ExecutionService execution;
     private final BoardSocketHandler sockets;
+    private final PlanProperties plans;
 
     public BoardController(MembershipRepository memberships, BoardRepository boards, BoardElementRepository elements,
-                           ExecutionService execution, BoardSocketHandler sockets) {
+                           ExecutionService execution, BoardSocketHandler sockets, PlanProperties plans) {
         this.memberships = memberships;
         this.boards = boards;
         this.elements = elements;
         this.execution = execution;
         this.sockets = sockets;
+        this.plans = plans;
     }
 
     record BoardSummary(Long id, String name) {
     }
 
-    record WorkspaceView(Long id, String name, WorkspaceRole role, List<BoardSummary> boards) {
+    record WorkspaceView(Long id, String name, WorkspaceRole role, Plan plan, List<BoardSummary> boards) {
     }
 
-    record BoardView(Long id, String name, Long workspaceId, String workspaceName, WorkspaceRole role,
+    record BoardView(Long id, String name, Long workspaceId, String workspaceName, WorkspaceRole role, Plan plan,
                      List<BoardElement> elements) {
     }
 
-    /** A board the caller may use, and the caller's role in its workspace. */
-    private record Access(Board board, WorkspaceRole role) {
+    /** A board the caller may use, its (already loaded) workspace, and the caller's role there. */
+    private record Access(Board board, Workspace workspace, WorkspaceRole role) {
+    }
+
+    record PlanChange(@NotNull Plan plan) {
     }
 
     record NewBoard(@NotBlank @Size(max = 100) String name) {
@@ -95,7 +103,7 @@ public class BoardController {
         return memberships.findMine(user.getName()).stream()
                 .map(m -> {
                     Workspace w = m.getWorkspace();
-                    return new WorkspaceView(w.getId(), w.getName(), m.getRole(), boards.findByWorkspaceIdOrderById(w.getId())
+                    return new WorkspaceView(w.getId(), w.getName(), m.getRole(), w.getPlan(), boards.findByWorkspaceIdOrderById(w.getId())
                             .stream().map(b -> new BoardSummary(b.getId(), b.getName())).toList());
                 })
                 .toList();
@@ -112,13 +120,25 @@ public class BoardController {
         return new BoardSummary(board.getId(), board.getName());
     }
 
+    /** Only the owner may change the plan; it applies from the next Run. */
+    @PutMapping("/workspaces/{workspaceId}/plan")
+    @Transactional
+    Map<String, Plan> changePlan(@PathVariable Long workspaceId, @Valid @RequestBody PlanChange request, Principal user) {
+        Membership membership = memberships.findByWorkspace_IdAndUser_Username(workspaceId, user.getName())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        require(membership.getRole(), Permission.MANAGE_WORKSPACE);
+        membership.getWorkspace().changePlan(request.plan());
+        return Map.of("plan", request.plan());
+    }
+
     @GetMapping("/boards/{boardId}")
     @Transactional(readOnly = true)
     BoardView board(@PathVariable Long boardId, Principal user) {
         Access access = access(boardId, user, Permission.VIEW);
         Board board = access.board();
-        return new BoardView(board.getId(), board.getName(), board.getWorkspace().getId(),
-                board.getWorkspace().getName(), access.role(), elements.findByBoardIdOrderById(boardId));
+        Workspace workspace = access.workspace();
+        return new BoardView(board.getId(), board.getName(), workspace.getId(), workspace.getName(), access.role(),
+                workspace.getPlan(), elements.findByBoardIdOrderById(boardId));
     }
 
     @PostMapping("/boards/{boardId}/elements")
@@ -156,11 +176,13 @@ public class BoardController {
     /** Not transactional on purpose: execution may take ~25 s and must not hold a DB connection. */
     @PostMapping("/boards/{boardId}/elements/{elementId}/run")
     ExecutionResult run(@PathVariable Long boardId, @PathVariable Long elementId, Principal user) {
-        BoardElement element = accessibleElement(boardId, elementId, user, Permission.RUN);
+        Workspace workspace = access(boardId, user, Permission.RUN).workspace();
+        BoardElement element = elements.findByIdAndBoardId(elementId, boardId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         if (element.getType() != ElementType.CODE) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only code elements can be run");
         }
-        ExecutionResult result = execution.execute("java", element.getContent());
+        ExecutionResult result = execution.execute("java", element.getContent(), quotaOf(workspace));
         // Reload: the code may have been edited while it ran; only the result columns are ours to change.
         elements.findByIdAndBoardId(elementId, boardId).ifPresent(fresh -> {
             fresh.recordRun(result);
@@ -205,11 +227,16 @@ public class BoardController {
     private Access access(Long boardId, Principal user, Permission needed) {
         Board board = boards.findAccessible(boardId, user.getName())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        WorkspaceRole role = memberships.findByWorkspace_IdAndUser_Username(board.getWorkspace().getId(), user.getName())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND))
-                .getRole();
-        require(role, needed);
-        return new Access(board, role);
+        Membership membership = memberships.findByWorkspace_IdAndUser_Username(board.getWorkspace().getId(), user.getName())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        require(membership.getRole(), needed);
+        return new Access(board, membership.getWorkspace(), membership.getRole());
+    }
+
+    /** The workspace's plan, translated into the execution engine's terms. */
+    private TenantQuota quotaOf(Workspace workspace) {
+        PlanProperties.PlanLimits limits = plans.of(workspace.getPlan());
+        return new TenantQuota("workspace-" + workspace.getId(), limits.runTimeout(), limits.maxConcurrent());
     }
 
     private static void require(WorkspaceRole role, Permission needed) {

@@ -30,6 +30,8 @@ interface BoardElement {
 /** The caller's role in a workspace; the server decides what each role may do (403 otherwise). */
 type Role = 'OWNER' | 'MEMBER' | 'GUEST';
 const ROLE_LABEL: Record<Role, string> = {OWNER: 'Savininkas', MEMBER: 'Narys', GUEST: 'Svečias'};
+/** The workspace's plan: its run limits (FREE 5 s / 1 at a time, PRO 7 s / 2) are enforced by the server. */
+type Plan = 'FREE' | 'PRO';
 
 interface BoardView {
     id: number;
@@ -37,6 +39,7 @@ interface BoardView {
     workspaceId: number;
     workspaceName: string;
     role: Role;
+    plan: Plan;
     elements: BoardElement[];
 }
 
@@ -44,6 +47,7 @@ interface WorkspaceView {
     id: number;
     name: string;
     role: Role;
+    plan: Plan;
     boards: { id: number; name: string }[];
 }
 
@@ -464,6 +468,10 @@ async function openBoard(boardId: number) {
     // Only hides what the role cannot do; the server enforces it anyway
     document.body.dataset.role = board.role;
     $<HTMLElement>('role').textContent = ROLE_LABEL[board.role];
+    $<HTMLElement>('plan').textContent = board.plan;
+    const planSwitch = $<HTMLButtonElement>('plan-switch');
+    planSwitch.hidden = board.role !== 'OWNER';
+    planSwitch.textContent = board.plan === 'FREE' ? 'Pereiti į PRO' : 'Pereiti į FREE';
     location.hash = `board=${board.id}`;
     select.value = String(board.id);
     boardEl.replaceChildren();
@@ -517,6 +525,14 @@ async function newBoard() {
     await loadBoards(board.id);
 }
 
+/** Owner only (the server answers 403 to anyone else); applies from the next Run. */
+async function switchPlan() {
+    if (!current) return;
+    const plan: Plan = current.plan === 'FREE' ? 'PRO' : 'FREE';
+    await api('PUT', `/api/workspaces/${current.workspaceId}/plan`, {plan});
+    await openBoard(current.id);
+}
+
 /** Spring Security logs out only on POST with the CSRF token (a GET link would be a cross-site logout risk). */
 async function logout() {
     await fetch('/logout', {method: 'POST', headers: {'X-XSRF-TOKEN': csrfToken()}});
@@ -525,6 +541,7 @@ async function logout() {
 
 async function start() {
     $<HTMLButtonElement>('logout').addEventListener('click', () => logout().catch(showError));
+    $<HTMLButtonElement>('plan-switch').addEventListener('click', () => switchPlan().catch(showError));
     const me = await api<{ username: string }>('GET', '/api/me');
     $<HTMLElement>('user').textContent = me.username;
     select.addEventListener('change', () => openBoard(Number(select.value)).catch(showError));

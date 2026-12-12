@@ -40,6 +40,11 @@ public class DockerJavaExecutor {
     }
 
     public ExecutionResult execute(String code) {
+        return execute(code, limits.runTimeout());
+    }
+
+    /** @param runTimeout the tenant's run limit (ExecutionService never passes more than the sandbox limit) */
+    public ExecutionResult execute(String code, Duration runTimeout) {
         String name = "devboard-job-" + UUID.randomUUID();
         long started = System.nanoTime();
         try {
@@ -60,8 +65,8 @@ public class DockerJavaExecutor {
             }
 
             Step run = runStep(exec(name, "java", "-Xmx" + limits.javaHeap(), "-XX:-UsePerfData",
-                    "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-cp", "/work", "Main"), null, limits.runTimeout(), name);
-            return classifyRun(run, oomKillsIfAlive(name, run), millisSince(started));
+                    "-XX:+UseSerialGC", "-XX:TieredStopAtLevel=1", "-cp", "/work", "Main"), null, runTimeout, name);
+            return classifyRun(run, oomKillsIfAlive(name, run), millisSince(started), runTimeout);
         } catch (IOException e) {
             return infrastructureError("Docker is not available: " + e.getMessage(), started);
         } catch (InterruptedException e) {
@@ -112,9 +117,13 @@ public class DockerJavaExecutor {
     }
 
     ExecutionResult classifyRun(Step s, long oomKills, long ms) {
+        return classifyRun(s, oomKills, ms, limits.runTimeout());
+    }
+
+    ExecutionResult classifyRun(Step s, long oomKills, long ms, Duration runTimeout) {
         if (s.timedOut()) {
             return result(ExecutionStatus.TIMEOUT, s, ms,
-                    "Program exceeded " + limits.runTimeout().toSeconds() + " s; container and all its processes were stopped");
+                    "Program exceeded " + runTimeout.toSeconds() + " s; container and all its processes were stopped");
         }
         if (s.outputExceeded()) {
             return result(ExecutionStatus.OUTPUT_LIMIT_EXCEEDED, s, ms,

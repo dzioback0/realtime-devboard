@@ -13,5 +13,7 @@ public interface MembershipRepository extends JpaRepository<Membership, Long> {
     @Query("select m from Membership m join fetch m.workspace where m.user.username = :username order by m.workspace.id")
     List<Membership> findMine(@Param("username") String username);
 
-    Optional<Membership> findByWorkspace_IdAndUser_Username(Long workspaceId, String username);
+    /** The workspace is fetched too: Run reads its plan outside a transaction. */
+    @Query("select m from Membership m join fetch m.workspace where m.workspace.id = :workspaceId and m.user.username = :username")
+    Optional<Membership> findByWorkspace_IdAndUser_Username(@Param("workspaceId") Long workspaceId, @Param("username") String username);
 }
