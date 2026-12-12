@@ -1,6 +1,6 @@
 // Log in, Register and Join as a guest pages (served by AuthPageController).
-// Only the log-in form talks to the server for now; registration and join requests are UI only
-// until their REST endpoints exist.
+// Log in posts the form to Spring Security, Register calls POST /api/register;
+// join requests are UI only until their REST endpoints exist.
 
 const params = new URLSearchParams(location.search);
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
@@ -10,6 +10,13 @@ const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) 
 // Spring Security redirects to /login?error after a failed log-in and to /login?logout after logging out.
 byId('login-error')?.toggleAttribute('hidden', !params.has('error'));
 byId('logged-out')?.toggleAttribute('hidden', !params.has('logout') || params.has('error'));
+byId('registered')?.toggleAttribute('hidden', !params.has('registered') || params.has('error'));
+
+/** The XSRF-TOKEN cookie is issued with the page (AuthPageController asks for the token). */
+function csrfToken(): string {
+    const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+    return match ? decodeURIComponent(match[1]) : '';
+}
 
 // ---------- register ----------
 
@@ -28,21 +35,48 @@ function showFieldError(input: HTMLInputElement, message: string | null) {
 }
 
 const registerForm = byId<HTMLFormElement>('register-form');
-registerForm?.addEventListener('submit', event => {
+registerForm?.addEventListener('submit', async event => {
     event.preventDefault();
     const username = byId<HTMLInputElement>('reg-username')!;
     const password = byId<HTMLInputElement>('reg-password')!;
     const repeat = byId<HTMLInputElement>('reg-repeat')!;
     const notice = byId<HTMLParagraphElement>('register-notice')!;
 
-    showFieldError(username, username.value.trim() ? null : 'Enter a username.');
+    showFieldError(username, /^[A-Za-z0-9_.-]{3,32}$/.test(username.value.trim()) ? null
+        : 'Use 3–32 letters, digits, dots, dashes or underscores.');
     showFieldError(password, password.value.length >= 8 ? null : 'Password is too short. Use at least 8 characters.');
     showFieldError(repeat, repeat.value === password.value ? null : 'Passwords do not match.');
     const valid = registerForm.querySelectorAll('[aria-invalid="true"]').length === 0;
 
-    // TODO: POST /api/register once the endpoint exists ("This username is already taken." comes from the server).
-    notice.textContent = valid ? 'Registration is not connected to the server yet. No account was created.' : '';
-    notice.hidden = !valid;
+    notice.hidden = true;
+    if (!valid) return;
+
+    const submit = registerForm.querySelector<HTMLButtonElement>('button[type=submit]')!;
+    submit.disabled = true;
+    try {
+        const response = await fetch('/api/register', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrfToken()},
+            body: JSON.stringify({username: username.value.trim(), password: password.value}),
+        });
+        if (response.status === 201) {
+            location.href = '/login?registered';
+            return;
+        }
+        if (response.status === 409) {
+            showFieldError(username, 'This username is already taken.');
+        } else {
+            notice.textContent = response.status === 403
+                ? 'Your session expired. Reload the page and try again.'
+                : 'Registration failed. Check the fields and try again.';
+            notice.hidden = false;
+        }
+    } catch {
+        notice.textContent = 'The server cannot be reached. Try again.';
+        notice.hidden = false;
+    } finally {
+        submit.disabled = false;
+    }
 });
 
 // ---------- join as a guest ----------

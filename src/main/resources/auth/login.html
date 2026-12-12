@@ -35,6 +35,11 @@
                     You have been logged out
                 </div>
 
+                <div id="registered" class="alert alert-info" role="status" hidden>
+                    <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>
+                    Account created. Log in to continue.
+                </div>
+
                 <!-- Posted to Spring Security's form login (POST /login). Works without JavaScript. -->
                 <form class="form" method="post" action="/login">
                     <input type="hidden" name="_csrf" value="{{CSRF}}">

@@ -21,7 +21,7 @@ public class SecurityConfig {
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http.authorizeHttpRequests(auth -> auth
                         // our own account pages (AuthPageController) and the files they load
-                        .requestMatchers("/api/health", "/login", "/register", "/join", "/auth.css", "/auth.js", "/error").permitAll()
+                        .requestMatchers("/api/health", "/api/register", "/login", "/register", "/join", "/auth.css", "/auth.js", "/error").permitAll()
                         .anyRequest().authenticated())
                 // POST /login is still handled by Spring Security; only the page is ours
                 .formLogin(form -> form.loginPage("/login").defaultSuccessUrl("/", true))
