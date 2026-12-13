@@ -514,6 +514,12 @@ function enableDrag(target: HTMLElement | SVGElement, id: number, mode: 'move' |
     });
 }
 
+/** The local user is typing in this element's text, code or label right now. */
+function isTyping(id: number): boolean {
+    const active = document.activeElement;
+    return active instanceof HTMLTextAreaElement && !!nodes.get(id)?.contains(active);
+}
+
 /** Any press on an element (title, code, console, resize corner) brings it to the front, unless it already is
  * alone on top. Local first so it feels instant; the server's number then arrives for everyone. */
 function bringToFront(id: number) {
@@ -641,6 +647,8 @@ function connect(boardId: number) {
                 local.z = event.element.z;
                 render(local);
             } else {
+                // An older echo must not drop what is typed here but not yet saved (the save sends the map's copy).
+                if (local && (pendingSaves.has(local.id) || isTyping(local.id))) event.element.content = local.content;
                 render(event.element);
             }
         }
