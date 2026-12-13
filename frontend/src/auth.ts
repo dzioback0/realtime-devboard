@@ -60,6 +60,19 @@ byId('login-error')?.toggleAttribute('hidden', !params.has('error'));
 byId('logged-out')?.toggleAttribute('hidden', !params.has('logout') || params.has('error'));
 byId('registered')?.toggleAttribute('hidden', !params.has('registered') || params.has('error'));
 
+// Our own messages under the fields (like Register and Join), not the browser's English bubble; the form itself
+// is still posted by the browser to Spring Security.
+const loginForm = byId<HTMLFormElement>('login-form');
+loginForm?.addEventListener('submit', event => {
+    const username = byId<HTMLInputElement>('username')!;
+    const password = byId<HTMLInputElement>('password')!;
+    showFieldError(username, username.value.trim() ? null : 'Įvesk vartotojo vardą.');
+    showFieldError(password, password.value ? null : 'Įvesk slaptažodį.');
+    if (loginForm.querySelector('[aria-invalid="true"]')) {
+        event.preventDefault();
+    }
+});
+
 /** The XSRF-TOKEN cookie is issued with the page (AuthPageController asks for the token). */
 function csrfToken(): string {
     const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
@@ -95,7 +108,8 @@ registerForm?.addEventListener('submit', async event => {
     const passwordBytes = new TextEncoder().encode(password.value).length;
     showFieldError(password, password.value.length < 8 ? 'Slaptažodis per trumpas: reikia bent 8 simbolių.'
         : passwordBytes > 72 ? 'Slaptažodis per ilgas: daugiausia 72 baitai (lietuviška raidė užima 2).' : null);
-    showFieldError(repeat, repeat.value === password.value ? null : 'Slaptažodžiai nesutampa.');
+    showFieldError(repeat, !repeat.value ? 'Pakartok slaptažodį.'
+        : repeat.value === password.value ? null : 'Slaptažodžiai nesutampa.');
     const valid = registerForm.querySelectorAll('[aria-invalid="true"]').length === 0;
 
     notice.hidden = true;

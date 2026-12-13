@@ -20,7 +20,7 @@
             <nav class="tabs" aria-label="Paskyros langai">
                 <a class="tab" href="/login" aria-current="page">Prisijungti</a>
                 <a class="tab" href="/register">Registruotis</a>
-                <a class="tab" href="/join">Prisijungti kaip svečias</a>
+                <a class="tab" href="/join">Svečias</a>
             </nav>
             <div class="panel-body">
                 <h1>Prisijunk prie DevBoard</h1>
@@ -41,15 +41,17 @@
                 </div>
 
                 <!-- Posted to Spring Security's form login (POST /login). Works without JavaScript. -->
-                <form class="form" method="post" action="/login">
+                <form id="login-form" class="form" method="post" action="/login" novalidate>
                     <input type="hidden" name="_csrf" value="{{CSRF}}">
                     <div class="field">
                         <label for="username">Vartotojo vardas</label>
                         <input id="username" name="username" class="input" required maxlength="40" autocomplete="username" placeholder="Tavo vartotojo vardas" autofocus>
+                        <p id="username-error" class="field-error" hidden></p>
                     </div>
                     <div class="field">
                         <label for="password">Slaptažodis</label>
                         <input id="password" name="password" class="input" type="password" required autocomplete="current-password" placeholder="Tavo slaptažodis">
+                        <p id="password-error" class="field-error" hidden></p>
                     </div>
                     <button class="btn btn-primary btn-block" type="submit">Prisijungti</button>
                 </form>
