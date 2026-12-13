@@ -76,6 +76,16 @@ h1:focus { outline: none; }
     background: #fff; color: var(--ink); font: inherit; }
 .input.mono { font-family: var(--mono); }
 .input::placeholder { color: var(--muted); }
+/* own show/hide button on password fields; the browser's own one (Edge) shows only while typing for the first time */
+.input::-ms-reveal, .input::-ms-clear { display: none; }
+.password-wrap { position: relative; }
+.password-wrap .input { padding-right: 48px; }
+.eye { position: absolute; top: 50%; right: 4px; transform: translateY(-50%); width: 40px; height: 36px;
+    display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 6px;
+    background: transparent; color: var(--muted); cursor: pointer; }
+.eye:hover { color: var(--ink); }
+.eye:focus-visible { outline: 2px solid var(--accent-dark); outline-offset: 1px; }
+.eye svg { width: 20px; height: 20px; }
 .input[aria-invalid="true"] { border-color: var(--bad); }
 .field-error { color: var(--bad); }
 .notice { color: var(--accent-dark); }

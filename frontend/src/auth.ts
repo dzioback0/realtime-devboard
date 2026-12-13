@@ -5,6 +5,54 @@
 const params = new URLSearchParams(location.search);
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
 
+// ---------- show / hide password ----------
+
+const SVG = 'http://www.w3.org/2000/svg';
+
+function eyeIcon(crossed: boolean): SVGSVGElement {
+    const svg = document.createElementNS(SVG, 'svg');
+    svg.setAttribute('viewBox', '0 0 24 24');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('stroke', 'currentColor');
+    svg.setAttribute('stroke-width', '2');
+    svg.setAttribute('stroke-linecap', 'round');
+    svg.setAttribute('aria-hidden', 'true');
+    const parts = ['M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z', 'M12 9a3 3 0 1 0 0 6 3 3 0 1 0 0-6z'];
+    if (crossed) parts.push('M4 4l16 16');
+    for (const d of parts) {
+        const path = document.createElementNS(SVG, 'path');
+        path.setAttribute('d', d);
+        svg.append(path);
+    }
+    return svg;
+}
+
+/** Every password field gets its own eye button, always visible (not only while typing for the first time). */
+function addPasswordToggles() {
+    document.querySelectorAll<HTMLInputElement>('input[type="password"]').forEach(input => {
+        const wrap = document.createElement('div');
+        wrap.className = 'password-wrap';
+        input.replaceWith(wrap);
+        const eye = document.createElement('button');
+        eye.type = 'button'; // not a submit button of the form
+        eye.className = 'eye';
+        const show = (visible: boolean) => {
+            input.type = visible ? 'text' : 'password';
+            eye.setAttribute('aria-pressed', String(visible));
+            eye.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
+            eye.replaceChildren(eyeIcon(visible));
+        };
+        eye.addEventListener('click', () => {
+            show(input.type === 'password');
+            input.focus();
+        });
+        wrap.append(input, eye);
+        show(false);
+    });
+}
+
+addPasswordToggles();
+
 // ---------- log in ----------
 
 // Spring Security redirects to /login?error after a failed log-in and to /login?logout after logging out.

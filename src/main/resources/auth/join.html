@@ -33,12 +33,12 @@
                     <form id="join-form" class="form" novalidate data-csrf="{{CSRF}}">
                         <div class="field">
                             <label for="guest-name">Name</label>
-                            <input id="guest-name" name="name" class="input" required maxlength="40" placeholder="e.g. Tom">
+                            <input id="guest-name" name="name" class="input" required maxlength="40" placeholder="Username">
                             <p id="guest-name-error" class="field-error" hidden></p>
                         </div>
                         <div class="field">
                             <label for="guest-code">Invite code</label>
-                            <input id="guest-code" name="code" class="input mono" required maxlength="24" placeholder="k7f2-x9qa" autocomplete="off">
+                            <input id="guest-code" name="code" class="input mono" required maxlength="24" placeholder="a1b2-c3d4" autocomplete="off">
                             <p id="guest-code-error" class="field-error" hidden></p>
                         </div>
                         <button class="btn btn-primary btn-block" type="submit">Send join request</button>
