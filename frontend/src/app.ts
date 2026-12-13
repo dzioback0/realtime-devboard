@@ -98,6 +98,70 @@ function showError(e: unknown) {
     errorEl.textContent = e instanceof Error ? e.message : String(e);
 }
 
+// ---------- syntax colours for code blocks ----------
+// A transparent <textarea> (where you type) lies exactly over a <pre> with the same text in coloured <span>s.
+// Own tiny tokenizer instead of a library: no bundler or CDN needed, and every token is plain textContent (no HTML).
+
+type CodeLanguage = 'java' | 'cpp';
+
+const CODE_KEYWORDS: Record<CodeLanguage, Set<string>> = {
+    java: new Set(('abstract assert boolean break byte case catch char class const continue default do double else enum '
+        + 'extends final finally float for goto if implements import instanceof int interface long native new package '
+        + 'private protected public return short static strictfp super switch synchronized this throw throws transient '
+        + 'try void volatile while var record yield sealed permits').split(' ')),
+    cpp: new Set(('alignas alignof asm auto bool break case catch char char16_t char32_t class const constexpr consteval '
+        + 'const_cast continue decltype default delete do double dynamic_cast else enum explicit export extern float for '
+        + 'friend goto if inline int long mutable namespace new noexcept operator override final private protected public '
+        + 'register reinterpret_cast return short signed sizeof static static_assert static_cast struct switch template '
+        + 'this throw try typedef typeid typename union unsigned using virtual void volatile wchar_t while').split(' ')),
+};
+const CODE_LITERALS = new Set(['true', 'false', 'null', 'nullptr', 'NULL']);
+
+/** One regex, one group per token kind; everything between matches is plain text. */
+const CODE_TOKEN = new RegExp([
+    String.raw`(\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|(?![\s\S])))`,        // 1 comment (an unclosed one runs to the end)
+    String.raw`("(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?)`,           // 2 string or char
+    String.raw`(@[A-Za-z_]\w*|^[ \t]*#[ \t]*\w+)`,                     // 3 Java annotation or C++ #include, #define
+    String.raw`(\b0[xX][0-9a-fA-F_]+\b|\b\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?[fFdDlLuU]*\b)`, // 4 number
+    String.raw`([A-Za-z_$][\w$]*)`,                                     // 5 word
+].join('|'), 'gm');
+
+function highlightCode(code: string, language: CodeLanguage): DocumentFragment {
+    const out = document.createDocumentFragment();
+    const span = (cls: string, text: string) => {
+        const s = document.createElement('span');
+        s.className = cls;
+        s.textContent = text;
+        out.append(s);
+    };
+    let last = 0;
+    for (const m of code.matchAll(CODE_TOKEN)) {
+        if (m.index > last) out.append(code.slice(last, m.index));
+        const [token, comment, string, meta, number, word] = m;
+        if (comment) span('tok-comment', token);
+        else if (string) span('tok-string', token);
+        else if (meta) span('tok-meta', token);
+        else if (number) span('tok-number', token);
+        else if (word && CODE_KEYWORDS[language].has(word)) span('tok-keyword', token);
+        else if (word && CODE_LITERALS.has(word)) span('tok-literal', token);
+        else if (word && /^[A-Z]/.test(word)) span('tok-type', token);
+        else out.append(token);
+        last = m.index + token.length;
+    }
+    out.append(code.slice(last) + '\n'); // a trailing newline keeps the last line as tall as in the textarea
+    return out;
+}
+
+/** Repaints the coloured copy under a code block's textarea. */
+function paintCode(node: HTMLElement) {
+    const text = node.querySelector<HTMLTextAreaElement>('textarea.code-input');
+    const painted = node.querySelector<HTMLElement>('pre.highlight');
+    if (!text || !painted) return;
+    painted.replaceChildren(highlightCode(text.value, 'java'));
+    painted.scrollTop = text.scrollTop;
+    painted.scrollLeft = text.scrollLeft;
+}
+
 // ---------- rendering ----------
 
 function render(el: BoardElement) {
@@ -118,6 +182,7 @@ function render(el: BoardElement) {
     if (text && document.activeElement !== text) {
         text.value = el.content ?? '';
     }
+    if (el.type === 'CODE') paintCode(node);
     if (el.type === 'SHAPE') {
         node.classList.toggle('CIRCLE', el.shape === 'CIRCLE');
     }
@@ -168,13 +233,27 @@ function createNode(el: BoardElement): HTMLElement {
     text.spellcheck = el.type !== 'CODE';
     text.setAttribute('aria-label', title.textContent);
     text.addEventListener('input', () => scheduleSave(el.id, {content: text.value}));
-    node.append(bar, text);
 
     if (el.type === 'CODE') {
+        text.className = 'code-input';
+        text.wrap = 'off';
+        const editor = document.createElement('div');
+        editor.className = 'editor';
+        const painted = document.createElement('pre');
+        painted.className = 'highlight';
+        painted.setAttribute('aria-hidden', 'true'); // screen readers read the textarea, not the copy
+        editor.append(painted, text);
+        node.append(bar, editor);
+        text.addEventListener('input', () => paintCode(node));
+        text.addEventListener('scroll', () => {
+            painted.scrollTop = text.scrollTop;
+            painted.scrollLeft = text.scrollLeft;
+        });
         text.addEventListener('keydown', e => {
             if (e.key === 'Tab') {
                 e.preventDefault();
                 text.setRangeText('    ', text.selectionStart, text.selectionEnd, 'end');
+                paintCode(node);
                 scheduleSave(el.id, {content: text.value});
             }
         });
@@ -182,6 +261,8 @@ function createNode(el: BoardElement): HTMLElement {
         console.className = 'console';
         console.setAttribute('aria-live', 'polite');
         node.append(console);
+    } else {
+        node.append(bar, text);
     }
     node.append(resizeHandle(el.id));
     return node;

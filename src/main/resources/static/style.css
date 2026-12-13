@@ -23,7 +23,22 @@ button:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2p
 .bar .title { flex: 1; font-size: 12px; color: #4b5563; }
 .bar button { padding: 0 8px; }
 .el textarea { flex: 1; min-height: 0; width: 100%; border: 0; padding: 6px; resize: none; font: inherit; background: transparent; }
-.el.CODE textarea { font: 13px ui-monospace, Consolas, monospace; background: #1e1e2e; color: #e5e7eb; tab-size: 4; }
+/* code block: transparent textarea over a coloured copy of the same text (see paintCode in app.ts) */
+.el.CODE .editor { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #1e1e2e; }
+.el.CODE .editor textarea, .el.CODE .editor pre {
+    position: absolute; inset: 0; margin: 0; padding: 6px; border: 0; box-sizing: border-box;
+    font: 13px/1.45 ui-monospace, Consolas, monospace; tab-size: 4; white-space: pre; overflow: auto;
+}
+.el.CODE .editor textarea { color: transparent; caret-color: #e5e7eb; background: transparent; z-index: 1; }
+.el.CODE .editor textarea::selection { background: #3b82f680; }
+.el.CODE .editor pre { color: #e5e7eb; overflow: hidden; pointer-events: none; }
+.tok-keyword { color: #569cd6; }
+.tok-literal { color: #569cd6; }
+.tok-type { color: #4ec9b0; }
+.tok-string { color: #ce9178; }
+.tok-number { color: #b5cea8; }
+.tok-comment { color: #6a9955; font-style: italic; }
+.tok-meta { color: #c586c0; }
 .console { flex: 0 0 40%; overflow: auto; background: #111827; color: #e5e7eb; font: 12px ui-monospace, Consolas, monospace; padding: 4px 6px; border-top: 1px solid #374151; }
 .console .status { font-weight: bold; }
 .console .status.SUCCESS { color: #4ade80; }
