@@ -99,14 +99,60 @@ async function api<T>(method: string, path: string, body?: unknown): Promise<T> 
         location.href = '/login';
     }
     if (!response.ok) {
-        const text = await response.text();
-        throw new Error(`${response.status} ${text.slice(0, 200)}`);
+        let reason = '';
+        try {
+            reason = (await response.json()).message ?? '';
+        } catch {
+            // not our JSON error body (e.g. Spring Security's 403): the status alone decides the text
+        }
+        throw new ApiError(response.status, reason, path);
     }
     return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
+/** A refused request: the HTTP status and the server's reason (see ApiErrors.java). */
+class ApiError extends Error {
+    constructor(readonly status: number, readonly reason: string, readonly path: string) {
+        super(`${status} ${reason}`);
+    }
+}
+
+/** "1 programą", "2 programas", "10 programų" */
+function programs(n: number): string {
+    const one = n % 10, tens = n % 100;
+    if (one === 1 && tens !== 11) return `${n} programą`;
+    if (one >= 2 && (tens < 10 || tens > 20)) return `${n} programas`;
+    return `${n} programų`;
+}
+
+/** What the person sees: plain Lithuanian, what happened and what to do (not a status code or JSON). */
+function humanError(e: unknown): string {
+    if (typeof e === 'string') return e; // already written for people
+    if (!(e instanceof ApiError)) return 'Nepavyko susisiekti su serveriu. Patikrink ryšį ir pabandyk dar kartą.';
+    const {status, reason, path} = e;
+    const plan = reason.match(/plan allows (\d+)/);
+    if (status === 429 && plan) {
+        return `Tavo planas leidžia vykdyti ${programs(Number(plan[1]))} vienu metu. Palauk, kol kuri nors baigsis.`;
+    }
+    if (status === 429) return 'Serveris šiuo metu užimtas: vykdoma per daug programų. Pabandyk po kelių sekundžių.';
+    if (status === 413) return 'Kodas per ilgas: daugiausia 64 KiB.';
+    if (status === 400 && reason === 'Code is empty') return 'Kodo blokas tuščias: įrašyk programą.';
+    if (status === 400) return 'Netinkami duomenys: pakeitimas neišsaugotas.';
+    if (status === 403 && path.endsWith('/run')) return 'Svečiai šioje erdvėje negali vykdyti kodo. Paprašyk savininko tai leisti.';
+    if (status === 403) return 'Neturi teisės šiam veiksmui. Jei ilgai nebuvai aktyvus, perkrauk puslapį.';
+    if (status === 404) return 'Nerasta: lenta ar elementas ištrinti, arba prie jų nebeturi prieigos.';
+    if (status === 409) return 'Kažkas jau pasikeitė. Perkrauk puslapį.';
+    if (status >= 500) return 'Serverio klaida. Pabandyk dar kartą.';
+    return `Nepavyko (klaida ${status}).`;
+}
+
+let errorTimer: number | undefined;
+
 function showError(e: unknown) {
-    errorEl.textContent = e instanceof Error ? e.message : String(e);
+    console.error(e); // the technical details stay available for debugging
+    errorEl.textContent = humanError(e);
+    window.clearTimeout(errorTimer);
+    errorTimer = window.setTimeout(() => errorEl.textContent = '', 10_000);
 }
 
 // ---------- syntax colours for code blocks ----------

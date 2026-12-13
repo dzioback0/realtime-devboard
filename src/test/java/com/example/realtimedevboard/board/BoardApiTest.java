@@ -236,8 +236,12 @@ class BoardApiTest {
         // alice is subscribed to her own board only: bob's changes on Beta never reach her
         TestSession.Socket aliceSocket = alice.connect(alphaBoard, null);
         TestSession bob = TestSession.demo(port, "bob");
-        bob.send("POST", "/api/boards/" + betaBoard + "/elements",
-                "{\"type\":\"TEXT\",\"x\":5,\"y\":5,\"width\":100,\"height\":50,\"content\":\"beta change\"}");
+        TestSession.Socket bobSocket = bob.connect(betaBoard, null);
+        assertThat(bob.send("POST", "/api/boards/" + betaBoard + "/elements",
+                "{\"type\":\"TEXT\",\"x\":5,\"y\":5,\"width\":100,\"height\":50,\"content\":\"beta change\"}").statusCode())
+                .isEqualTo(201);
+        // control: the change was really published (bob gets it), it just must not reach alice
+        assertThat(bobSocket.messages.poll(5, TimeUnit.SECONDS)).contains("beta change");
         assertThat(aliceSocket.messages.poll(1, TimeUnit.SECONDS)).isNull();
     }
 
@@ -314,8 +318,10 @@ class BoardApiTest {
                 "{\"type\":\"TEXT\",\"x\":1,\"y\":1,\"width\":100,\"height\":50,\"content\":\"" + "x".repeat(70_000) + "\"}")
                 .statusCode()).isEqualTo(400);
         long textElement = elements.findByBoardIdOrderById(alphaBoard).getFirst().getId();
-        assertThat(alice.send("POST", "/api/boards/" + alphaBoard + "/elements/" + textElement + "/run", null).statusCode())
-                .isEqualTo(400);
+        var notCode = alice.send("POST", "/api/boards/" + alphaBoard + "/elements/" + textElement + "/run", null);
+        assertThat(notCode.statusCode()).isEqualTo(400);
+        // our own refusals carry their reason (ApiErrors), so the page can explain them to the person
+        assertThat(notCode.body()).contains("\"message\":\"Only code elements can be run\"");
 
         TestSession noCsrf = TestSession.demo(port, "alice");
         noCsrf.sendCsrf = false;
