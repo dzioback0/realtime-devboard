@@ -61,6 +61,32 @@ class BoardApiTest {
     }
 
     // Stateless app: the logged-in session is a database row (Spring Session JDBC), not memory of this JVM
+    // Layers: a new element starts on top; bringing an older one to the front puts it above it,
+    // and everyone watching the board gets the new layer through the socket.
+    @Test
+    void grabbedElementComesToTheFrontForEveryone() throws Exception {
+        TestSession alice = TestSession.login(port, "alice", PASSWORD);
+        TestSession adam = TestSession.login(port, "adam", PASSWORD);
+        String elementsPath = "/api/boards/" + alphaBoard + "/elements";
+        String text = "{\"type\":\"TEXT\",\"x\":1,\"y\":1,\"width\":100,\"height\":50}";
+        String first = alice.send("POST", elementsPath, text).body();
+        String second = alice.send("POST", elementsPath, text).body();
+        int firstZ = Integer.parseInt(first.replaceAll(".*\"z\":(\\d+).*", "$1"));
+        int secondZ = Integer.parseInt(second.replaceAll(".*\"z\":(\\d+).*", "$1"));
+        assertThat(secondZ).isGreaterThan(firstZ);
+
+        TestSession.Socket adamSocket = adam.connect(alphaBoard, null);
+        String firstId = first.replaceAll(".*?\"id\":(\\d+).*", "$1");
+        var front = alice.send("POST", elementsPath + "/" + firstId + "/front", null);
+        assertThat(front.statusCode()).isEqualTo(200);
+        int frontZ = Integer.parseInt(front.body().replaceAll(".*\"z\":(\\d+).*", "$1"));
+        assertThat(frontZ).isGreaterThan(secondZ);
+        assertThat(adamSocket.messages.poll(5, TimeUnit.SECONDS)).contains("\"z\":" + frontZ);
+        // a guest may edit, so may also bring things to the front; a stranger may not
+        assertThat(TestSession.login(port, "bob", PASSWORD).send("POST", elementsPath + "/" + firstId + "/front", null)
+                .statusCode()).isEqualTo(404);
+    }
+
     @Test
     void codeBlockKeepsItsLanguage() throws Exception {
         TestSession alice = TestSession.login(port, "alice", PASSWORD);

@@ -12,6 +12,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.ManyToOne;
+import org.hibernate.annotations.ColumnDefault;
 
 /** A board item. A CODE element also keeps its last execution result, so the console survives a page reload. */
 @Entity
@@ -56,6 +57,12 @@ public class BoardElement {
      * target just leaves the end free at its last saved point. */
     private Long startId;
     private Long endId;
+
+    /** Layer: higher is drawn on top. The element you grab comes to the front for everyone (see bringToFront).
+     * Ties (e.g. rows from before layers) are drawn in id order. */
+    @Column(nullable = false)
+    @ColumnDefault("0")
+    private int z;
 
     @Enumerated(EnumType.STRING)
     private ExecutionStatus runStatus;
@@ -152,6 +159,14 @@ public class BoardElement {
 
     public Long getStartId() {
         return startId;
+    }
+
+    public int getZ() {
+        return z;
+    }
+
+    void moveToLayer(int z) {
+        this.z = z;
     }
 
     public Long getEndId() {

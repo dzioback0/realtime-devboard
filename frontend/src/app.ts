@@ -25,6 +25,8 @@ interface BoardElement {
     startId: number | null;
     endId: number | null;
     lastRun: ExecutionResult | null;
+    /** Layer, higher on top; the server picks it (see bringToFront). */
+    z: number;
     /** CODE only. */
     language: CodeLanguage | null;
 }
@@ -78,6 +80,9 @@ const elements = new Map<number, BoardElement>();
 const nodes = new Map<number, HTMLElement>();
 const pendingSaves = new Map<number, number>();
 const running = new Set<number>(); // code blocks this client is running right now
+const dragging = new Set<number>(); // elements this client is moving or resizing right now
+/** Arrows are always drawn above boxes, so a connector never disappears under a code block. */
+const ARROW_LAYERS = 1_000_000_000;
 
 function csrfToken(): string {
     const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
@@ -192,6 +197,7 @@ function render(el: BoardElement) {
         nodes.set(el.id, node);
         boardEl.append(node);
     }
+    node.style.zIndex = String((el.type === 'ARROW' ? ARROW_LAYERS : 0) + (el.z ?? 0));
     if (el.type === 'ARROW') {
         renderArrow(node, el);
         return;
@@ -218,6 +224,10 @@ function createNode(el: BoardElement): HTMLElement {
     node.className = `el ${el.type}`;
     node.dataset.id = String(el.id);
     if (el.language) node.dataset.language = el.language;
+    // capture: runs before the drag handlers, for a press anywhere in the element (not on its delete button)
+    node.addEventListener('pointerdown', e => {
+        if (!(e.target as Element).closest('.delete')) bringToFront(el.id);
+    }, true);
 
     if (el.type === 'ARROW') {
         return createArrow(el, node);
@@ -462,6 +472,7 @@ function enableDrag(target: HTMLElement | SVGElement, id: number, mode: 'move' |
         const start = {x: el.x, y: el.y, width: el.width, height: el.height,
             endX: el.endX ?? 0, endY: el.endY ?? 0, cx: down.clientX, cy: down.clientY};
         handle.setPointerCapture(down.pointerId);
+        dragging.add(id);
         const move = (e: PointerEvent) => {
             const dx = e.clientX - start.cx, dy = e.clientY - start.cy;
             if (mode === 'move' || mode === 'start') {
@@ -482,6 +493,7 @@ function enableDrag(target: HTMLElement | SVGElement, id: number, mode: 'move' |
         const up = (e: PointerEvent) => {
             handle.removeEventListener('pointermove', move);
             handle.removeEventListener('pointerup', up);
+            dragging.delete(id);
             if (isEnd) {
                 const target = dropTargetAt(e, id);
                 highlightDropTarget(undefined);
@@ -500,6 +512,19 @@ function enableDrag(target: HTMLElement | SVGElement, id: number, mode: 'move' |
         handle.addEventListener('pointermove', move);
         handle.addEventListener('pointerup', up);
     });
+}
+
+/** Any press on an element (title, code, console, resize corner) brings it to the front, unless it already is
+ * alone on top. Local first so it feels instant; the server's number then arrives for everyone. */
+function bringToFront(id: number) {
+    const el = elements.get(id);
+    if (!current || !el) return;
+    const sameBand = (other: BoardElement) => (other.type === 'ARROW') === (el.type === 'ARROW');
+    const othersTop = Math.max(0, ...[...elements.values()].filter(o => o.id !== id && sameBand(o)).map(o => o.z ?? 0));
+    if ((el.z ?? 0) > othersTop) return;
+    el.z = othersTop + 1;
+    render(el);
+    api<BoardElement>('POST', `/api/boards/${current.id}/elements/${id}/front`).catch(showError);
 }
 
 function scheduleSave(id: number, change: Partial<BoardElement>) {
@@ -608,7 +633,17 @@ function connect(boardId: number) {
     ws.onopen = () => live.classList.add('on');
     ws.onmessage = message => {
         const event = JSON.parse(message.data) as BoardEvent;
-        if (event.type === 'upsert') render(event.element);
+        if (event.type === 'upsert') {
+            const local = elements.get(event.element.id);
+            if (local && dragging.has(local.id)) {
+                // Our own echo of an earlier save (or the bring-to-front) must not pull the element back to an
+                // old position while it is being dragged: take only the layer; the drop saves the position.
+                local.z = event.element.z;
+                render(local);
+            } else {
+                render(event.element);
+            }
+        }
         else drop(event.id);
     };
     ws.onclose = event => {

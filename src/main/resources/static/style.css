@@ -8,7 +8,7 @@ button:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2p
 #live { color: #9ca3af; }
 #live.on { color: #16a34a; }
 #error { color: #b91c1c; }
-#board { position: relative; width: 100%; min-height: calc(100vh - 100px); overflow: auto;
+#board { position: relative; isolation: isolate; /* element layers stay below the header and panels */ width: 100%; min-height: calc(100vh - 100px); overflow: auto;
     background-image: radial-gradient(#cfd4db 1px, transparent 1px); background-size: 20px 20px; }
 
 .el { position: absolute; display: flex; flex-direction: column; background: #fff; border: 1px solid #b8bec7;

@@ -193,6 +193,7 @@ public class BoardController {
         requireValidKindFields(r.type(), r);
         BoardElement element = new BoardElement(board, r.type(), 0, 0, 20, 20, null);
         element.useLanguage(r.language()); // only on create: a Java block does not turn into a Python one
+        element.moveToLayer(elements.topLayer(boardId) + 1); // a new element starts on top
         apply(element, r, boardId);
         elements.save(element);
         sockets.publish(boardId, Map.of("type", "upsert", "element", element));
@@ -206,6 +207,18 @@ public class BoardController {
         BoardElement element = accessibleElement(boardId, elementId, user, Permission.EDIT);
         requireValidKindFields(element.getType(), r);
         apply(element, r, boardId);
+        sockets.publish(boardId, Map.of("type", "upsert", "element", element));
+        return element;
+    }
+
+    /** Puts the element above all others on the board; everyone gets the new layer through the socket.
+     * The server picks the number (not the client), so two users never compute it from different states. */
+    @PostMapping("/boards/{boardId}/elements/{elementId}/front")
+    @Transactional
+    BoardElement bringToFront(@PathVariable Long boardId, @PathVariable Long elementId, Principal user) {
+        BoardElement element = accessibleElement(boardId, elementId, user, Permission.EDIT);
+        // The client asks only when the element is not alone on top, so a click never needs a second check here.
+        element.moveToLayer(elements.topLayer(boardId) + 1);
         sockets.publish(boardId, Map.of("type", "upsert", "element", element));
         return element;
     }
