@@ -15,8 +15,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Seeds two workspaces with all three roles for the tenant-isolation and role demo, only into an empty database
- * (never overwrites existing data). The password comes from DEMO_PASSWORD, not from the repository.
+ * Seeds two workspaces (an owner each, and a guest in alice's) for the tenant-isolation and role demo, only into an
+ * empty database (never overwrites existing data). Each password is DEMO_PASSWORD_PREFIX + username, e.g.
+ * demopassalice: easy to type in a demo, and with no prefix set no demo account is created at all.
  */
 @Component
 public class DemoData implements ApplicationRunner {
@@ -36,19 +37,19 @@ public class DemoData implements ApplicationRunner {
     private final BoardRepository boards;
     private final BoardElementRepository elements;
     private final PasswordEncoder encoder;
-    private final String demoPassword;
+    private final String demoPasswordPrefix;
 
     public DemoData(AppUserRepository users, WorkspaceRepository workspaces, MembershipRepository memberships,
                     BoardRepository boards,
                     BoardElementRepository elements, PasswordEncoder encoder,
-                    @Value("${devboard.demo-password:}") String demoPassword) {
+                    @Value("${devboard.demo-password-prefix:}") String demoPasswordPrefix) {
         this.users = users;
         this.workspaces = workspaces;
         this.memberships = memberships;
         this.boards = boards;
         this.elements = elements;
         this.encoder = encoder;
-        this.demoPassword = demoPassword;
+        this.demoPasswordPrefix = demoPasswordPrefix;
     }
 
     @Override
@@ -57,20 +58,17 @@ public class DemoData implements ApplicationRunner {
         if (users.count() > 0) {
             return;
         }
-        if (demoPassword.isBlank()) {
-            log.warn("DEMO_PASSWORD is not set: demo accounts were not created");
+        if (demoPasswordPrefix.isBlank()) {
+            log.warn("DEMO_PASSWORD_PREFIX is not set: demo accounts were not created");
             return;
         }
-        String hash = encoder.encode(demoPassword);
-        AppUser alice = users.save(new AppUser("alice", hash));
-        AppUser adam = users.save(new AppUser("adam", hash));
-        AppUser bob = users.save(new AppUser("bob", hash));
-        AppUser carol = users.save(new AppUser("carol", hash));
+        AppUser alice = users.save(demoUser("alice"));
+        AppUser bob = users.save(demoUser("bob"));
+        AppUser carol = users.save(demoUser("carol"));
 
-        Workspace alpha = workspaces.save(new Workspace("Team Alpha", Plan.PRO));
-        Workspace beta = workspaces.save(new Workspace("Team Beta", Plan.FREE));
+        Workspace alpha = workspaces.save(new Workspace("alice workspace", Plan.PRO));
+        Workspace beta = workspaces.save(new Workspace("bob workspace", Plan.FREE));
         memberships.save(new Membership(alpha, alice, WorkspaceRole.OWNER));
-        memberships.save(new Membership(alpha, adam, WorkspaceRole.MEMBER));
         memberships.save(new Membership(alpha, carol, WorkspaceRole.GUEST));
         memberships.save(new Membership(beta, bob, WorkspaceRole.OWNER));
 
@@ -82,6 +80,10 @@ public class DemoData implements ApplicationRunner {
         elements.save(new BoardElement(alphaBoard, ElementType.CODE, 40, 160, 460, 300, HELLO));
         Board betaBoard = boards.save(new Board(beta, "Beta secret board"));
         elements.save(new BoardElement(betaBoard, ElementType.TEXT, 40, 40, 260, 90, "Beta only"));
-        log.info("Demo data created: Team Alpha PRO (alice owner, adam member, carol guest), Team Beta FREE (bob owner)");
+        log.info("Demo data created: alice workspace PRO (alice owner, carol guest), bob workspace FREE (bob owner)");
+    }
+
+    private AppUser demoUser(String username) {
+        return new AppUser(username, encoder.encode(demoPasswordPrefix + username));
     }
 }

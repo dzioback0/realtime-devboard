@@ -14,7 +14,8 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 
-/** Server-side sessions with form login on our own /login page; registration is not connected yet (demo accounts are seeded). */
+/** Form login on our own /login page; sessions are stored in the database (Spring Session JDBC). Accounts come from
+ * registration (POST /api/register), approved guest join requests, or the demo data. */
 @Configuration
 public class SecurityConfig {
 

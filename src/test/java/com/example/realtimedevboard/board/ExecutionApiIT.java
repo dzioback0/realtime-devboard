@@ -24,7 +24,7 @@ class ExecutionApiIT {
     @Test
     void systemStaysResponsiveDuringAndAfterLimitViolation() throws Exception {
         long board = boards.findAll().stream().filter(b -> b.getName().equals("Alpha board")).findFirst().orElseThrow().getId();
-        TestSession alice = TestSession.login(port, "alice", BoardApiTest.PASSWORD);
+        TestSession alice = TestSession.demo(port, "alice");
         String loop = "public class Main { public static void main(String[] a) { while (true) { } } }";
         String created = alice.send("POST", "/api/boards/" + board + "/elements",
                 "{\"type\":\"CODE\",\"x\":1,\"y\":1,\"width\":300,\"height\":200,\"content\":\"" + loop + "\"}").body();

@@ -31,7 +31,7 @@ class RegistrationApiTest {
 
         String workspaces = TestSession.login(port, "dana", "dana-password").send("GET", "/api/workspaces", null).body();
         assertThat(workspaces).contains("dana workspace", "\"role\":\"OWNER\"", "\"plan\":\"FREE\"", "My first board")
-                .doesNotContain("Team Alpha", "Team Beta");
+                .doesNotContain("alice workspace", "bob workspace");
     }
 
     @Test

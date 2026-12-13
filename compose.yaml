@@ -31,7 +31,7 @@ services:
       DATABASE_URL: jdbc:postgresql://db:5432/devboard
       DATABASE_USER: devboard
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
-      DEMO_PASSWORD: ${DEMO_PASSWORD:?set DEMO_PASSWORD in .env}
+      DEMO_PASSWORD_PREFIX: ${DEMO_PASSWORD_PREFIX:-demopass}
     volumes:
       # Trust boundary: the app (trusted) controls Docker; sandbox containers never get this socket.
       - /var/run/docker.sock:/var/run/docker.sock

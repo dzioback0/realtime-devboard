@@ -15,7 +15,7 @@ import java.time.Duration;
 import java.time.Instant;
 
 /**
- * "Guest Tom wants to join Team Alpha": created by an anonymous visitor with the workspace's invite code,
+ * "Guest Tom wants to join alice workspace": created by an anonymous visitor with the workspace's invite code,
  * decided by an owner. The visitor proves it is their request with a random token; only its hash is stored.
  */
 @Entity

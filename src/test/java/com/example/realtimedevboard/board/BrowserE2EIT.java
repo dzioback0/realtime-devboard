@@ -26,7 +26,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * End-to-end through the browser UI: login, click Run on the seeded Java block, real result in the console;
- * a second browser session of another workspace member sees the result and new elements in real time.
+ * a second browser session (the guest carol) sees the result and new elements in real time.
  * Requires Docker, Chrome and the built client (npm --prefix frontend run build).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -62,7 +62,7 @@ class BrowserE2EIT {
         drivers.add(driver);
         driver.get("http://localhost:" + port + "/");
         driver.findElement(By.name("username")).sendKeys(user);
-        driver.findElement(By.name("password")).sendKeys(BoardApiTest.PASSWORD);
+        driver.findElement(By.name("password")).sendKeys(BoardApiTest.password(user));
         driver.findElement(By.cssSelector("button[type=submit]")).click();
         waitFor(driver, 10)
                 .until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".el.CODE")));
@@ -76,7 +76,7 @@ class BrowserE2EIT {
         assertThat(Files.exists(Path.of("src/main/resources/static/app.js")))
                 .as("client not built: run `npm --prefix frontend ci && npm --prefix frontend run build`").isTrue();
         WebDriver alice = loggedIn("alice");
-        WebDriver adam = loggedIn("adam");
+        WebDriver carol = loggedIn("carol");
 
         alice.findElement(By.cssSelector(".el.CODE .run")).click();
         By status = By.cssSelector(".el.CODE .console .status");
@@ -88,8 +88,8 @@ class BrowserE2EIT {
         assertThat(alice.findElement(By.cssSelector(".el.CODE .console pre.stdout")).getText()).isEqualTo("Hello");
 
         // the other session got the execution result over the WebSocket, without reloading
-        waitFor(adam, 10).until(d -> d.findElement(status).getText().startsWith("SUCCESS"));
-        assertThat(adam.findElement(By.cssSelector(".el.CODE .console pre.stdout")).getText()).isEqualTo("Hello");
+        waitFor(carol, 10).until(d -> d.findElement(status).getText().startsWith("SUCCESS"));
+        assertThat(carol.findElement(By.cssSelector(".el.CODE .console pre.stdout")).getText()).isEqualTo("Hello");
 
         // Run again with broken code: the old SUCCESS must not reappear while the new run is in progress
         WebElement code = alice.findElement(By.cssSelector(".el.CODE textarea"));
@@ -105,16 +105,16 @@ class BrowserE2EIT {
         assertThat(rerun).startsWith("COMPILATION_ERROR");
         assertThat(seen).noneMatch(t -> t.startsWith("SUCCESS"));
 
-        int before = adam.findElements(By.cssSelector(".el")).size();
+        int before = carol.findElements(By.cssSelector(".el")).size();
         alice.findElement(By.cssSelector("[data-add=TEXT]")).click();
-        waitFor(adam, 10).until(d -> d.findElements(By.cssSelector(".el")).size() == before + 1);
+        waitFor(carol, 10).until(d -> d.findElements(By.cssSelector(".el")).size() == before + 1);
 
         // resizing a text block by its corner handle reaches the other session
         WebElement text = alice.findElements(By.cssSelector(".el.TEXT")).getLast();
         int textWidth = text.getSize().getWidth();
         new Actions(alice).dragAndDropBy(text.findElement(By.cssSelector(".resize")), 60, 30).perform();
         String textId = text.getAttribute("data-id");
-        waitFor(adam, 10).until(d -> d.findElement(By.cssSelector(".el[data-id='" + textId + "']"))
+        waitFor(carol, 10).until(d -> d.findElement(By.cssSelector(".el[data-id='" + textId + "']"))
                 .getSize().getWidth() == textWidth + 60);
 
         // circle: resize by the corner handle, double-click to write a label inside
@@ -122,13 +122,13 @@ class BrowserE2EIT {
         WebElement circle = waitFor(alice, 10)
                 .until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".el.SHAPE.CIRCLE")));
         new Actions(alice).dragAndDropBy(circle.findElement(By.cssSelector(".resize")), 80, 40).perform();
-        waitFor(adam, 10).until(d -> d.findElements(By.cssSelector(".el.SHAPE.CIRCLE")).stream()
+        waitFor(carol, 10).until(d -> d.findElements(By.cssSelector(".el.SHAPE.CIRCLE")).stream()
                 .anyMatch(c -> c.getCssValue("width").equals("200px") && c.getCssValue("height").equals("160px")));
         new Actions(alice).doubleClick(circle).sendKeys("API").perform();
-        waitFor(adam, 10).until(d -> d.findElements(By.cssSelector(".el.SHAPE.CIRCLE .label")).stream()
+        waitFor(carol, 10).until(d -> d.findElements(By.cssSelector(".el.SHAPE.CIRCLE .label")).stream()
                 .anyMatch(l -> "API".equals(l.getDomProperty("value"))));
 
-        // arrow: drop its end on a rectangle -> attached; moving the rectangle drags the end along (seen by adam)
+        // arrow: drop its end on a rectangle -> attached; moving the rectangle drags the end along (seen by carol)
         alice.findElement(By.cssSelector("[data-add=SHAPE][data-shape=RECT]")).click();
         WebElement rect = waitFor(alice, 10).until(d -> d.findElements(By.cssSelector(".el.SHAPE:not(.CIRCLE)")).stream()
                 .reduce((a, b) -> b).orElse(null));
@@ -139,17 +139,17 @@ class BrowserE2EIT {
         new Actions(alice).moveToElement(arrow.findElement(By.cssSelector(".handle.end"))).clickAndHold()
                 .moveToElement(rect).release().perform();
 
-        By adamEnd = By.cssSelector(".el[data-id='" + arrow.getAttribute("data-id") + "'] .handle.end");
-        By adamRect = By.cssSelector(".el[data-id='" + rect.getAttribute("data-id") + "']");
-        waitFor(adam, 10).until(d -> onBorder(d.findElement(adamEnd).getRect(), d.findElement(adamRect).getRect()));
-        int rectYBefore = adam.findElement(adamRect).getRect().getY();
+        By carolEnd = By.cssSelector(".el[data-id='" + arrow.getAttribute("data-id") + "'] .handle.end");
+        By carolRect = By.cssSelector(".el[data-id='" + rect.getAttribute("data-id") + "']");
+        waitFor(carol, 10).until(d -> onBorder(d.findElement(carolEnd).getRect(), d.findElement(carolRect).getRect()));
+        int rectYBefore = carol.findElement(carolRect).getRect().getY();
         new Actions(alice).dragAndDropBy(rect, 0, 150).perform();
-        waitFor(adam, 10).until(d -> d.findElement(adamRect).getRect().getY() == rectYBefore + 150
-                && onBorder(d.findElement(adamEnd).getRect(), d.findElement(adamRect).getRect()));
+        waitFor(carol, 10).until(d -> d.findElement(carolRect).getRect().getY() == rectYBefore + 150
+                && onBorder(d.findElement(carolEnd).getRect(), d.findElement(carolRect).getRect()));
 
         // persisted: reload shows the stored result
-        adam.navigate().refresh();
-        WebElement console = waitFor(adam, 10)
+        carol.navigate().refresh();
+        WebElement console = waitFor(carol, 10)
                 .until(ExpectedConditions.visibilityOfElementLocated(status));
         assertThat(console.getText()).startsWith("COMPILATION_ERROR");
     }

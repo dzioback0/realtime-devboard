@@ -32,8 +32,8 @@ interface BoardElement {
 }
 
 /** The caller's role in a workspace; the server decides what each role may do (403 otherwise). */
-type Role = 'OWNER' | 'MEMBER' | 'GUEST';
-const ROLE_LABEL: Record<Role, string> = {OWNER: 'Savininkas', MEMBER: 'Narys', GUEST: 'Svečias'};
+type Role = 'OWNER' | 'GUEST';
+const ROLE_LABEL: Record<Role, string> = {OWNER: 'Savininkas', GUEST: 'Svečias'};
 /** The workspace's plan: its run limits (FREE 5 s / 1 at a time, PRO 7 s / 2) are enforced by the server. */
 type Plan = 'FREE' | 'PRO';
 
@@ -656,7 +656,7 @@ function connect(boardId: number) {
     };
     ws.onclose = event => {
         live.classList.remove('on');
-        if (event.code === 4403 && socket === ws) { // a member hid this board from guests
+        if (event.code === 4403 && socket === ws) { // the owner hid this board from guests
             socket = null;
             showError('Ši lenta nebebendrinama su svečiais');
             loadBoards().catch(showError);

@@ -34,6 +34,11 @@ class TestSession {
         return new TestSession(port);
     }
 
+    /** A demo account (DemoData): its password is the test prefix + username. */
+    static TestSession demo(int port, String username) throws Exception {
+        return login(port, username, BoardApiTest.password(username));
+    }
+
     static TestSession login(int port, String username, String password) throws Exception {
         TestSession s = new TestSession(port);
         String page = s.send("GET", "/login", null).body();

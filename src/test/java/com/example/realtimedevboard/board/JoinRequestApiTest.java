@@ -21,7 +21,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 @ActiveProfiles("test")
 class JoinRequestApiTest {
 
-    static final String PASSWORD = BoardApiTest.PASSWORD;
     static final String TOKEN_HEADER = "X-Join-Token";
     static final Pattern INVITE_CODE = Pattern.compile("\"inviteCode\":\"([^\"]+)\"");
     static final Pattern ID = Pattern.compile("\"id\":(\\d+)");
@@ -50,10 +49,10 @@ class JoinRequestApiTest {
 
     @Test
     void ownerApprovesAndTheGuestBecomesAGuestOfThatWorkspaceOnly() throws Exception {
-        TestSession alice = TestSession.login(port, "alice", PASSWORD);
+        TestSession alice = TestSession.demo(port, "alice");
         String code = inviteCode(alice, alphaBoard);
         // only the owner is given the code
-        assertThat(TestSession.login(port, "adam", PASSWORD).send("GET", "/api/boards/" + alphaBoard, null).body())
+        assertThat(TestSession.demo(port, "carol").send("GET", "/api/boards/" + alphaBoard, null).body())
                 .contains("\"inviteCode\":null");
 
         TestSession tom = visitor();
@@ -68,8 +67,8 @@ class JoinRequestApiTest {
         assertThat(tom.send("POST", request + "/claim", null, TOKEN_HEADER, token).statusCode()).isEqualTo(409);
         assertThat(alice.send("GET", "/api/workspaces/" + alphaWorkspace + "/join-requests", null).body()).contains("Tom");
 
-        assertThat(TestSession.login(port, "adam", PASSWORD).send("POST", request + "/approve", null).statusCode()).isEqualTo(403);
-        assertThat(TestSession.login(port, "bob", PASSWORD).send("POST", request + "/approve", null).statusCode()).isEqualTo(404);
+        assertThat(TestSession.demo(port, "carol").send("POST", request + "/approve", null).statusCode()).isEqualTo(403);
+        assertThat(TestSession.demo(port, "bob").send("POST", request + "/approve", null).statusCode()).isEqualTo(404);
         assertThat(alice.send("POST", request + "/approve", null).statusCode()).isEqualTo(200);
         assertThat(alice.send("POST", request + "/approve", null).statusCode()).isEqualTo(409);
 
@@ -79,8 +78,8 @@ class JoinRequestApiTest {
         assertThat(claimed.body()).contains("\"boardId\":" + alphaBoard);
 
         assertThat(tom.send("GET", "/api/me", null).body()).contains("Tom (guest)");
-        assertThat(tom.send("GET", "/api/workspaces", null).body()).contains("Team Alpha", "\"role\":\"GUEST\"")
-                .doesNotContain("Team Beta");
+        assertThat(tom.send("GET", "/api/workspaces", null).body()).contains("alice workspace", "\"role\":\"GUEST\"")
+                .doesNotContain("bob workspace");
         assertThat(tom.send("POST", "/api/boards/" + alphaBoard + "/elements/" + alphaCode + "/run", null).statusCode())
                 .isEqualTo(403);
         assertThat(tom.send("POST", request + "/claim", null, TOKEN_HEADER, token).statusCode()).isEqualTo(409);
@@ -88,7 +87,7 @@ class JoinRequestApiTest {
 
     @Test
     void declinedCancelledUnknownAndTooManyRequests() throws Exception {
-        TestSession bob = TestSession.login(port, "bob", PASSWORD);
+        TestSession bob = TestSession.demo(port, "bob");
         String code = inviteCode(bob, betaBoard);
         TestSession visitor = visitor();
 
@@ -115,11 +114,11 @@ class JoinRequestApiTest {
 
     @Test
     void onlyTheOwnerReplacesTheInviteCodeAndTheOldOneStopsWorking() throws Exception {
-        TestSession alice = TestSession.login(port, "alice", PASSWORD);
+        TestSession alice = TestSession.demo(port, "alice");
         String old = inviteCode(alice, alphaBoard);
         String replace = "/api/workspaces/" + alphaWorkspace + "/invite-code";
 
-        assertThat(TestSession.login(port, "adam", PASSWORD).send("POST", replace, null).statusCode()).isEqualTo(403);
+        assertThat(TestSession.demo(port, "carol").send("POST", replace, null).statusCode()).isEqualTo(403);
         assertThat(alice.send("POST", replace, null).statusCode()).isEqualTo(200);
         assertThat(inviteCode(alice, alphaBoard)).isNotEqualTo(old);
         assertThat(ask(visitor(), "Nina", old, null).statusCode()).isEqualTo(404);

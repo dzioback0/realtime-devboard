@@ -4,4 +4,5 @@ src/main/resources/static/app.js
 .git/
 .idea/
 .env
+.env.example
 CLAUDE.md
