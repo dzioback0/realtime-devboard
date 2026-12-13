@@ -88,6 +88,14 @@ class ExecutionServiceTest {
         assertThat(service.runTimeout(new TenantQuota("workspace-1", Duration.ofSeconds(60), 1))).isEqualTo(Duration.ofSeconds(7));
     }
 
+    // not only the arithmetic above: the executor really receives the plan's limit
+    @Test
+    void planTimeoutReachesTheExecutor() {
+        when(executor.execute(anyString(), any(Duration.class))).thenReturn(ExecutionResult.of(ExecutionStatus.SUCCESS, "ok"));
+        service.execute("java", "code", new TenantQuota("workspace-1", Duration.ofSeconds(5), 1));
+        verify(executor).execute("code", Duration.ofSeconds(5));
+    }
+
     @Test
     void tenantLimitIsCountedPerWorkspace() throws Exception {
         ExecutionResult ok = ExecutionResult.of(ExecutionStatus.SUCCESS, "ok");

@@ -56,22 +56,45 @@ class PythonSandboxIT {
 
     @Test
     void endlessLoopIsStoppedByTheTenantTimeout() {
-        ExecutionResult r = executor.execute("while True:\n    pass\n", Duration.ofSeconds(2));
-        assertThat(r.status()).isEqualTo(ExecutionStatus.TIMEOUT);
-        assertThat(r.durationMs()).isLessThan(15_000);
+        ExecutionResult r = executor.execute("print('start', flush=True)\nwhile True:\n    pass\n", Duration.ofSeconds(2));
+        assertThat(r.status()).as(r.toString()).isEqualTo(ExecutionStatus.TIMEOUT);
+        assertThat(r.stdout()).contains("start"); // it really ran before it was stopped
+        assertThat(r.message()).contains("exceeded 2 s"); // the tenant's 2 s, not the sandbox's 7 s
+        assertThat(r.durationMs()).isBetween(2_000L, 15_000L);
     }
 
     @Test
     void noNetwork() {
-        ExecutionResult r = run("import socket\nsocket.create_connection(('1.1.1.1', 80), timeout=2)\n");
-        assertThat(r.status()).isEqualTo(ExecutionStatus.RUNTIME_ERROR);
-        assertThat(r.stderr()).contains("OSError");
+        ExecutionResult r = run("""
+                import socket
+                print('interfaces', sorted(name for _, name in socket.if_nameindex()))
+                for host in ('1.1.1.1', 'host.docker.internal', '172.17.0.1'):
+                    try:
+                        socket.create_connection((host, 80), timeout=2)
+                        print('CONNECTED', host)
+                    except OSError as e:
+                        print('blocked', host, type(e).__name__)
+                """);
+        assertThat(r.status()).as(r.toString()).isEqualTo(ExecutionStatus.SUCCESS);
+        assertThat(r.stdout()).contains("interfaces ['lo']", "blocked 1.1.1.1", "blocked host.docker.internal",
+                "blocked 172.17.0.1").doesNotContain("CONNECTED");
     }
 
     @Test
     void cannotWriteOutsideWork() {
-        ExecutionResult r = run("open('/usr/x.txt', 'w').write('x')\n");
-        assertThat(r.status()).isEqualTo(ExecutionStatus.RUNTIME_ERROR);
+        ExecutionResult r = run("""
+                open('/work/ok.txt', 'w').write('temp')
+                print('work ok', open('/work/ok.txt').read())
+                for path in ('/usr/evil.txt', '/etc/evil.txt', '/evil.txt'):
+                    try:
+                        open(path, 'w').write('x')
+                        print('WROTE', path)
+                    except OSError as e:
+                        print('denied', path, type(e).__name__)
+                """);
+        assertThat(r.status()).as(r.toString()).isEqualTo(ExecutionStatus.SUCCESS);
+        assertThat(r.stdout()).contains("work ok temp", "denied /usr/evil.txt", "denied /etc/evil.txt", "denied /evil.txt")
+                .doesNotContain("WROTE");
     }
 
     @Test
