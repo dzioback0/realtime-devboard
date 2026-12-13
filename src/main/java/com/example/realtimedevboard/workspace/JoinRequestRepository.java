@@ -3,6 +3,7 @@ package com.example.realtimedevboard.workspace;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -23,4 +24,11 @@ interface JoinRequestRepository extends JpaRepository<JoinRequest, Long> {
             order by r.id""")
     List<JoinRequest> findWaiting(@Param("workspaceId") Long workspaceId, @Param("pending") JoinRequestStatus pending,
                                   @Param("since") Instant since);
+    /** Requests that created a guest account long enough ago (GuestCleanup checks whether its session is alive). */
+    @Query("select r from JoinRequest r join fetch r.guest where r.createdAt < :before")
+    List<JoinRequest> findWithGuestCreatedBefore(@Param("before") Instant before);
+
+    @Modifying
+    @Query("delete from JoinRequest r where r.guest is null and r.createdAt < :before")
+    int deleteUnusedCreatedBefore(@Param("before") Instant before);
 }
