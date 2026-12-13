@@ -5,6 +5,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Duration;
+import java.util.EnumMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Semaphore;
@@ -19,14 +21,15 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 @Service
 public class ExecutionService {
 
-    private final DockerJavaExecutor javaExecutor;
+    private final Map<Language, CodeExecutor> executors = new EnumMap<>(Language.class);
     private final ExecutionProperties limits;
     private final Semaphore slots;
     /** Per tenant; the key includes the limit, so after a plan change new runs count against a fresh semaphore. */
     private final Map<String, Semaphore> tenantSlots = new ConcurrentHashMap<>();
 
-    public ExecutionService(DockerJavaExecutor javaExecutor, ExecutionProperties limits) {
-        this.javaExecutor = javaExecutor;
+    /** Spring passes every CodeExecutor bean (Java, Python, ...). */
+    public ExecutionService(List<CodeExecutor> executors, ExecutionProperties limits) {
+        executors.forEach(e -> this.executors.put(e.language(), e));
         this.limits = limits;
         this.slots = new Semaphore(limits.maxConcurrent());
     }
@@ -37,8 +40,10 @@ public class ExecutionService {
     }
 
     public ExecutionResult execute(String language, String code, TenantQuota quota) {
-        if (!"java".equalsIgnoreCase(language)) {
-            return ExecutionResult.of(ExecutionStatus.UNSUPPORTED_LANGUAGE, "Only Java is supported, got: " + language);
+        CodeExecutor executor = Language.parse(language).map(executors::get).orElse(null);
+        if (executor == null) {
+            return ExecutionResult.of(ExecutionStatus.UNSUPPORTED_LANGUAGE,
+                    "Supported languages: " + executors.keySet() + ", got: " + language);
         }
         if (code == null || code.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Code is empty");
@@ -59,7 +64,7 @@ public class ExecutionService {
             throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS, "Too many programs running, try again shortly");
         }
         try {
-            return javaExecutor.execute(code, runTimeout(quota));
+            return executor.execute(code, runTimeout(quota));
         } finally {
             slots.release();
             if (tenant != null) {

@@ -28,6 +28,8 @@ class SchemaUpgrade implements ApplicationRunner {
         // ddl-auto=update never widens Hibernate's enum CHECK constraint, so ARROW would be rejected.
         // Element types stay validated by the ElementType enum mapping in the application.
         jdbc.execute("ALTER TABLE board_element DROP CONSTRAINT IF EXISTS board_element_type_check");
+        // Same for languages: a third language must not need a database change.
+        jdbc.execute("ALTER TABLE board_element DROP CONSTRAINT IF EXISTS board_element_language_check");
         // Shapes used to keep their kind in content; content is now the label inside the shape.
         int moved = jdbc.update("UPDATE board_element SET shape = content, content = '' "
                 + "WHERE type = 'SHAPE' AND shape IS NULL AND content IN ('RECT', 'CIRCLE')");

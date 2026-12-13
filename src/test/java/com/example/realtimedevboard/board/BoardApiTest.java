@@ -62,6 +62,24 @@ class BoardApiTest {
 
     // Stateless app: the logged-in session is a database row (Spring Session JDBC), not memory of this JVM
     @Test
+    void codeBlockKeepsItsLanguage() throws Exception {
+        TestSession alice = TestSession.login(port, "alice", PASSWORD);
+        String elements = "/api/boards/" + alphaBoard + "/elements";
+        String code = "{\"type\":\"CODE\",\"x\":1,\"y\":1,\"width\":300,\"height\":200,\"content\":\"print(1)\"";
+
+        var python = alice.send("POST", elements, code + ",\"language\":\"PYTHON\"}");
+        assertThat(python.statusCode()).isEqualTo(201);
+        assertThat(python.body()).contains("\"language\":\"PYTHON\"");
+        // older clients send no language: a code block is Java
+        assertThat(alice.send("POST", elements, code + "}").body()).contains("\"language\":\"JAVA\"");
+        assertThat(alice.send("POST", elements, code + ",\"language\":\"COBOL\"}").statusCode()).isEqualTo(400);
+        // only code blocks have a language
+        assertThat(alice.send("POST", elements,
+                "{\"type\":\"TEXT\",\"x\":1,\"y\":1,\"width\":100,\"height\":50,\"language\":\"PYTHON\"}").body())
+                .contains("\"language\":null");
+    }
+
+    @Test
     void loginSessionIsStoredInTheDatabase() throws Exception {
         TestSession alice = TestSession.login(port, "alice", PASSWORD);
         assertThat(alice.send("GET", "/api/me", null).statusCode()).isEqualTo(200);

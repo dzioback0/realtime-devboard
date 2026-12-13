@@ -2,6 +2,7 @@ package com.example.realtimedevboard.board;
 
 import com.example.realtimedevboard.execution.ExecutionResult;
 import com.example.realtimedevboard.execution.ExecutionStatus;
+import com.example.realtimedevboard.execution.Language;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -38,6 +39,11 @@ public class BoardElement {
     @Column(length = MAX_CONTENT)
     private String content;
 
+    /** CODE only; chosen when the block is added and never changed. Null in rows from before Python = JAVA. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 10)
+    private Language language;
+
     /** SHAPE only: RECT or CIRCLE. */
     @Column(length = 10)
     private String shape;
@@ -69,6 +75,10 @@ public class BoardElement {
         this.board = board;
         this.type = type;
         update(x, y, width, height, content, null, null, null);
+    }
+
+    void useLanguage(Language language) {
+        this.language = type == ElementType.CODE ? (language == null ? Language.JAVA : language) : null;
     }
 
     void attach(Long startId, Long endId) {
@@ -122,6 +132,10 @@ public class BoardElement {
 
     public String getContent() {
         return content;
+    }
+
+    public Language getLanguage() {
+        return type == ElementType.CODE && language == null ? Language.JAVA : language;
     }
 
     public String getShape() {

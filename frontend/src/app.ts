@@ -25,6 +25,8 @@ interface BoardElement {
     startId: number | null;
     endId: number | null;
     lastRun: ExecutionResult | null;
+    /** CODE only. */
+    language: CodeLanguage | null;
 }
 
 /** The caller's role in a workspace; the server decides what each role may do (403 otherwise). */
@@ -102,29 +104,42 @@ function showError(e: unknown) {
 // A transparent <textarea> (where you type) lies exactly over a <pre> with the same text in coloured <span>s.
 // Own tiny tokenizer instead of a library: no bundler or CDN needed, and every token is plain textContent (no HTML).
 
-type CodeLanguage = 'java' | 'cpp';
+/** Same names as the server's Language enum. */
+type CodeLanguage = 'JAVA' | 'PYTHON';
 
-const CODE_KEYWORDS: Record<CodeLanguage, Set<string>> = {
-    java: new Set(('abstract assert boolean break byte case catch char class const continue default do double else enum '
-        + 'extends final finally float for goto if implements import instanceof int interface long native new package '
-        + 'private protected public return short static strictfp super switch synchronized this throw throws transient '
-        + 'try void volatile while var record yield sealed permits').split(' ')),
-    cpp: new Set(('alignas alignof asm auto bool break case catch char char16_t char32_t class const constexpr consteval '
-        + 'const_cast continue decltype default delete do double dynamic_cast else enum explicit export extern float for '
-        + 'friend goto if inline int long mutable namespace new noexcept operator override final private protected public '
-        + 'register reinterpret_cast return short signed sizeof static static_assert static_cast struct switch template '
-        + 'this throw try typedef typeid typename union unsigned using virtual void volatile wchar_t while').split(' ')),
+const NUMBER = String.raw`(\b0[xX][0-9a-fA-F_]+\b|\b\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?[fFdDlLjJ]?\b)`;
+const WORD = String.raw`([A-Za-z_$][\w$]*)`;
+const words = (list: string) => new Set(list.split(' '));
+
+/** Per language: one regex with one group per token kind (comment, string, meta, number, word). */
+const SYNTAX: Record<CodeLanguage, {keywords: Set<string>, literals: Set<string>, token: RegExp}> = {
+    JAVA: {
+        keywords: words('abstract assert boolean break byte case catch char class const continue default do double else '
+            + 'enum extends final finally float for goto if implements import instanceof int interface long native new '
+            + 'package private protected public return short static strictfp super switch synchronized this throw throws '
+            + 'transient try void volatile while var record yield sealed permits'),
+        literals: words('true false null'),
+        token: new RegExp([
+            String.raw`(\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|(?![\s\S])))`,  // comment (an unclosed one runs to the end)
+            String.raw`("(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?)`,       // string or char
+            String.raw`(@[A-Za-z_]\w*)`,                                // annotation
+            NUMBER, WORD,
+        ].join('|'), 'gm'),
+    },
+    PYTHON: {
+        keywords: words('and as assert async await break class continue def del elif else except finally for from global '
+            + 'if import in is lambda nonlocal not or pass raise return try while with yield match case'),
+        literals: words('True False None'),
+        token: new RegExp([
+            String.raw`(#[^\n]*)`,                                      // comment
+            // string with an optional prefix (f"", r'', b""); triple quotes may span lines, an unclosed one runs to the end
+            String.raw`((?<!\w)[rRbBuUfF]{0,2}(?:"""[\s\S]*?(?:"""|(?![\s\S]))|'''[\s\S]*?(?:'''|(?![\s\S]))`
+                + String.raw`|"(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?))`,
+            String.raw`(^[ \t]*@[\w.]+)`,                                // decorator
+            NUMBER, WORD,
+        ].join('|'), 'gm'),
+    },
 };
-const CODE_LITERALS = new Set(['true', 'false', 'null', 'nullptr', 'NULL']);
-
-/** One regex, one group per token kind; everything between matches is plain text. */
-const CODE_TOKEN = new RegExp([
-    String.raw`(\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|(?![\s\S])))`,        // 1 comment (an unclosed one runs to the end)
-    String.raw`("(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?)`,           // 2 string or char
-    String.raw`(@[A-Za-z_]\w*|^[ \t]*#[ \t]*\w+)`,                     // 3 Java annotation or C++ #include, #define
-    String.raw`(\b0[xX][0-9a-fA-F_]+\b|\b\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?[fFdDlLuU]*\b)`, // 4 number
-    String.raw`([A-Za-z_$][\w$]*)`,                                     // 5 word
-].join('|'), 'gm');
 
 function highlightCode(code: string, language: CodeLanguage): DocumentFragment {
     const out = document.createDocumentFragment();
@@ -135,15 +150,16 @@ function highlightCode(code: string, language: CodeLanguage): DocumentFragment {
         out.append(s);
     };
     let last = 0;
-    for (const m of code.matchAll(CODE_TOKEN)) {
+    const syntax = SYNTAX[language] ?? SYNTAX.JAVA;
+    for (const m of code.matchAll(syntax.token)) {
         if (m.index > last) out.append(code.slice(last, m.index));
         const [token, comment, string, meta, number, word] = m;
         if (comment) span('tok-comment', token);
         else if (string) span('tok-string', token);
         else if (meta) span('tok-meta', token);
         else if (number) span('tok-number', token);
-        else if (word && CODE_KEYWORDS[language].has(word)) span('tok-keyword', token);
-        else if (word && CODE_LITERALS.has(word)) span('tok-literal', token);
+        else if (word && syntax.keywords.has(word)) span('tok-keyword', token);
+        else if (word && syntax.literals.has(word)) span('tok-literal', token);
         else if (word && /^[A-Z]/.test(word)) span('tok-type', token);
         else out.append(token);
         last = m.index + token.length;
@@ -157,7 +173,7 @@ function paintCode(node: HTMLElement) {
     const text = node.querySelector<HTMLTextAreaElement>('textarea.code-input');
     const painted = node.querySelector<HTMLElement>('pre.highlight');
     if (!text || !painted) return;
-    painted.replaceChildren(highlightCode(text.value, 'java'));
+    painted.replaceChildren(highlightCode(text.value, node.dataset.language as CodeLanguage));
     painted.scrollTop = text.scrollTop;
     painted.scrollLeft = text.scrollLeft;
 }
@@ -197,6 +213,7 @@ function createNode(el: BoardElement): HTMLElement {
     const node = document.createElement('div');
     node.className = `el ${el.type}`;
     node.dataset.id = String(el.id);
+    if (el.language) node.dataset.language = el.language;
 
     if (el.type === 'ARROW') {
         return createArrow(el, node);
@@ -221,7 +238,7 @@ function createNode(el: BoardElement): HTMLElement {
     bar.className = 'bar';
     const title = document.createElement('span');
     title.className = 'title';
-    title.textContent = el.type === 'CODE' ? 'Java' : 'Tekstas';
+    title.textContent = el.type !== 'CODE' ? 'Tekstas' : el.language === 'PYTHON' ? 'Python' : 'Java';
     bar.append(title);
     if (el.type === 'CODE') {
         bar.append(button('▶ Run', 'run', () => run(el.id)));
@@ -497,18 +514,22 @@ async function save(id: number) {
         {type, x, y, width, height, content, shape, endX, endY, startId, endId});
 }
 
-async function add(type: ElementType, shape?: string) {
+const STARTER_CODE: Record<CodeLanguage, string> = {
+    JAVA: 'public class Main {\n    public static void main(String[] args) {\n        System.out.println("Hello");\n    }\n}\n',
+    PYTHON: 'def main():\n    print("Hello")\n\n\nmain()\n',
+};
+
+async function add(type: ElementType, shape?: string, language: CodeLanguage = 'JAVA') {
     if (!current) return;
     const size = type === 'CODE' ? {width: 460, height: 300}
         : shape === 'CIRCLE' ? {width: 120, height: 120} : {width: 200, height: 100};
-    const content = type === 'CODE'
-        ? 'public class Main {\n    public static void main(String[] args) {\n        System.out.println("Hello");\n    }\n}\n'
-        : '';
+    const content = type === 'CODE' ? STARTER_CODE[language] : '';
     const offset = 20 * (elements.size % 10);
     const x = 60 + offset, y = 60 + offset;
     const body = type === 'ARROW'
         ? {type, x, y, width: 20, height: 20, content, endX: x + 160, endY: y}
-        : {type, x, y, ...size, content, shape: type === 'SHAPE' ? shape : null};
+        : {type, x, y, ...size, content, shape: type === 'SHAPE' ? shape : null,
+            language: type === 'CODE' ? language : null};
     render(await api<BoardElement>('POST', `/api/boards/${current.id}/elements`, body));
 }
 
@@ -716,7 +737,8 @@ async function start() {
     select.addEventListener('change', () => openBoard(Number(select.value)).catch(showError));
     $<HTMLButtonElement>('new-board').addEventListener('click', () => newBoard().catch(showError));
     document.querySelectorAll<HTMLButtonElement>('[data-add]').forEach(b =>
-        b.addEventListener('click', () => add(b.dataset.add as ElementType, b.dataset.shape).catch(showError)));
+        b.addEventListener('click', () => add(b.dataset.add as ElementType, b.dataset.shape,
+            b.dataset.language as CodeLanguage | undefined).catch(showError)));
     await loadBoards();
 }
 

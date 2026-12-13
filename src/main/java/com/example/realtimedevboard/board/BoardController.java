@@ -2,6 +2,7 @@ package com.example.realtimedevboard.board;
 
 import com.example.realtimedevboard.execution.ExecutionResult;
 import com.example.realtimedevboard.execution.ExecutionService;
+import com.example.realtimedevboard.execution.Language;
 import com.example.realtimedevboard.execution.TenantQuota;
 import com.example.realtimedevboard.workspace.Membership;
 import com.example.realtimedevboard.workspace.MembershipRepository;
@@ -90,7 +91,8 @@ public class BoardController {
                           @Size(max = BoardElement.MAX_CONTENT) String content,
                           String shape,
                           @Min(0) @Max(10_000) Integer endX, @Min(0) @Max(10_000) Integer endY,
-                          Long startId, Long endId) {
+                          Long startId, Long endId,
+                          Language language) {
     }
 
     @GetMapping("/me")
@@ -150,6 +152,7 @@ public class BoardController {
         Board board = access(boardId, user, Permission.EDIT).board();
         requireValidKindFields(r.type(), r);
         BoardElement element = new BoardElement(board, r.type(), 0, 0, 20, 20, null);
+        element.useLanguage(r.language()); // only on create: a Java block does not turn into a Python one
         apply(element, r, boardId);
         elements.save(element);
         sockets.publish(boardId, Map.of("type", "upsert", "element", element));
@@ -184,7 +187,7 @@ public class BoardController {
         if (element.getType() != ElementType.CODE) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only code elements can be run");
         }
-        ExecutionResult result = execution.execute("java", element.getContent(), quotaOf(workspace));
+        ExecutionResult result = execution.execute(element.getLanguage().name(), element.getContent(), quotaOf(workspace));
         // Reload: the code may have been edited while it ran; only the result columns are ours to change.
         elements.findByIdAndBoardId(elementId, boardId).ifPresent(fresh -> {
             fresh.recordRun(result);

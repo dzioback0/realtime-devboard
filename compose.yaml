@@ -14,10 +14,14 @@ services:
       interval: 2s
       retries: 30
 
-  # Not a long-running service: makes `up` pull the sandbox image that the app starts per execution.
+  # Not long-running services: make `up` pull the sandbox images that the app starts per execution.
   sandbox-image:
     image: eclipse-temurin:21-jdk
     command: ["java", "-version"]
+
+  python-sandbox-image:
+    image: python:3.13-slim
+    command: ["python3", "--version"]
 
   app:
     build: .
@@ -35,6 +39,8 @@ services:
       db:
         condition: service_healthy
       sandbox-image:
+        condition: service_completed_successfully
+      python-sandbox-image:
         condition: service_completed_successfully
 
 volumes:

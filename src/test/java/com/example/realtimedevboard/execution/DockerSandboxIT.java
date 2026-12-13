@@ -38,7 +38,7 @@ class DockerSandboxIT {
 
     @AfterEach
     void noJobContainerLeftBehind() throws Exception {
-        assertThat(docker("ps", "-aq", "--filter", "label=" + DockerJavaExecutor.LABEL).out.strip())
+        assertThat(docker("ps", "-aq", "--filter", "label=" + DockerSandboxExecutor.LABEL).out.strip())
                 .as("job containers after test").isEmpty();
     }
 

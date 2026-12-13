@@ -1,6 +1,6 @@
 package com.example.realtimedevboard.execution;
 
-import com.example.realtimedevboard.execution.DockerJavaExecutor.Step;
+import com.example.realtimedevboard.execution.DockerSandboxExecutor.Step;
 import org.junit.jupiter.api.Test;
 
 import java.time.Duration;
@@ -79,8 +79,8 @@ class DockerJavaExecutorTest {
 
     @Test
     void parsesCgroupMemoryEvents() {
-        assertThat(DockerJavaExecutor.parseOomKills("low 0\nhigh 0\nmax 12\noom 1\noom_kill 1\n")).isEqualTo(1);
-        assertThat(DockerJavaExecutor.parseOomKills("low 0\n")).isZero();
+        assertThat(DockerSandboxExecutor.parseOomKills("low 0\nhigh 0\nmax 12\noom 1\noom_kill 1\n")).isEqualTo(1);
+        assertThat(DockerSandboxExecutor.parseOomKills("low 0\n")).isZero();
     }
 
     @Test

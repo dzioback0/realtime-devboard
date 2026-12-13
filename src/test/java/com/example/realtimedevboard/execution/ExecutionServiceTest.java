@@ -5,6 +5,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 
@@ -14,18 +15,38 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class ExecutionServiceTest {
 
-    private final DockerJavaExecutor executor = mock(DockerJavaExecutor.class);
-    private final ExecutionService service = new ExecutionService(executor, DockerJavaExecutorTest.LIMITS);
+    private final CodeExecutor executor = executorFor(Language.JAVA);
+    private final CodeExecutor python = executorFor(Language.PYTHON);
+    private final ExecutionService service = new ExecutionService(List.of(executor, python), DockerJavaExecutorTest.LIMITS);
+
+    private static CodeExecutor executorFor(Language language) {
+        CodeExecutor executor = mock(CodeExecutor.class);
+        when(executor.language()).thenReturn(language);
+        return executor;
+    }
+
+    private static void neverExecuted(CodeExecutor executor) {
+        verify(executor, never()).execute(anyString(), any(Duration.class));
+    }
 
     @Test
     void unsupportedLanguageIsNeverExecuted() {
-        assertThat(service.execute("python", "print('x')").status()).isEqualTo(ExecutionStatus.UNSUPPORTED_LANGUAGE);
-        verifyNoInteractions(executor);
+        assertThat(service.execute("ruby", "puts 'x'").status()).isEqualTo(ExecutionStatus.UNSUPPORTED_LANGUAGE);
+        neverExecuted(executor);
+        neverExecuted(python);
+    }
+
+    @Test
+    void languagePicksTheExecutor() {
+        when(python.execute(anyString(), any(Duration.class))).thenReturn(ExecutionResult.of(ExecutionStatus.SUCCESS, "py"));
+        assertThat(service.execute("PYTHON", "print('x')").message()).isEqualTo("py");
+        neverExecuted(executor);
     }
 
     @Test
@@ -33,7 +54,7 @@ class ExecutionServiceTest {
         assertThatThrownBy(() -> service.execute("java", "x".repeat(65537)))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.CONTENT_TOO_LARGE));
-        verifyNoInteractions(executor);
+        neverExecuted(executor);
     }
 
     @Test
