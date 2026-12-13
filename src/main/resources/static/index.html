@@ -12,12 +12,14 @@
     <strong>Realtime DevBoard</strong>
     <label>Lenta <select id="board-select" aria-label="Lenta"></select></label>
     <button id="new-board" type="button">+ Nauja lenta</button>
+    <label id="guest-visible-box" class="toggle" hidden><input id="guest-visible" type="checkbox"> Matoma svečiams</label>
     <span class="spacer"></span>
     <span id="live" title="Realaus laiko ryšys">●</span>
     <span id="user"></span>
     <span id="role" class="role"></span>
     <span id="plan" class="plan" title="Team'o planas"></span>
     <button id="plan-switch" type="button" hidden></button>
+    <label id="guests-run-box" class="toggle" hidden><input id="guests-run" type="checkbox"> Svečiai gali vykdyti kodą</label>
     <span id="invite" class="invite" hidden>Kvietimas: <code id="invite-code"></code>
         <button id="invite-copy" type="button">Kopijuoti nuorodą</button>
         <button id="invite-new" type="button">Naujas kodas</button></span>

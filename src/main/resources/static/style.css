@@ -68,7 +68,10 @@ button:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2p
 /* role badge; a guest cannot run code or create boards (the server answers 403 anyway) */
 .role { padding: 2px 8px; border-radius: 999px; background: #efebff; color: #472da6; font-size: 12px; font-weight: 600; }
 .role:empty { display: none; }
-body[data-role="GUEST"] #new-board, body[data-role="GUEST"] .el .run { display: none; }
+body[data-role="GUEST"] #new-board, body[data-role="GUEST"][data-guests-run="false"] .el .run { display: none; }
+.toggle { display: inline-flex; gap: 4px; align-items: center; font-size: 13px; cursor: pointer; }
+.toggle[hidden] { display: none; }
+.empty-board { padding: 40px; color: #5f6b7a; }
 .plan { padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dde3; font-size: 12px; font-weight: 600; }
 .plan:empty { display: none; }
 /* owner: invite code and guest join requests */

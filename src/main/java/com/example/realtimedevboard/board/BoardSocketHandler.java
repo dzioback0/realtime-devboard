@@ -31,6 +31,8 @@ public class BoardSocketHandler extends TextWebSocketHandler implements Handshak
 
     private static final Logger log = LoggerFactory.getLogger(BoardSocketHandler.class);
     private static final String BOARD_ID = "boardId";
+    /** Application-defined close code (4000-4999); the client then reloads its list of boards. */
+    static final CloseStatus HIDDEN_FROM_GUESTS = new CloseStatus(4403, "Board is no longer shared with guests");
 
     private final BoardRepository boards;
     private final JsonMapper json;
@@ -67,8 +69,11 @@ public class BoardSocketHandler extends TextWebSocketHandler implements Handshak
 
     @Override
     public void afterConnectionEstablished(WebSocketSession session) {
-        sessionsByBoard.computeIfAbsent(boardId(session), id -> new ConcurrentHashMap<>())
-                .put(session.getId(), new ConcurrentWebSocketSessionDecorator(session, 5_000, 1024 * 1024));
+        WebSocketSession safe = new ConcurrentWebSocketSessionDecorator(session, 5_000, 1024 * 1024);
+        sessionsByBoard.computeIfAbsent(boardId(session), id -> new ConcurrentHashMap<>()).put(session.getId(), safe);
+        // The board may have been hidden between the handshake and this point (closeSocketsWithoutAccess ran
+        // before this socket was in the map): check once more now that it is registered.
+        closeIfNoAccess(safe);
     }
 
     @Override
@@ -96,6 +101,27 @@ public class BoardSocketHandler extends TextWebSocketHandler implements Handshak
             } catch (IOException | RuntimeException e) {
                 log.debug("Dropping message to closed socket {}: {}", session.getId(), e.getMessage());
             }
+        }
+    }
+
+    /** After a board was hidden from guests: closes every socket whose user may no longer see the board.
+     * Asks the same query as the handshake, so it needs no own idea of who is a guest. */
+    public void closeSocketsWithoutAccess(Long boardId) {
+        Map<String, WebSocketSession> sessions = sessionsByBoard.get(boardId);
+        if (sessions != null) {
+            sessions.values().forEach(this::closeIfNoAccess);
+        }
+    }
+
+    private void closeIfNoAccess(WebSocketSession session) {
+        Principal user = session.getPrincipal();
+        if (user != null && boards.findAccessible(boardId(session), user.getName()).isPresent()) {
+            return;
+        }
+        try {
+            session.close(HIDDEN_FROM_GUESTS);
+        } catch (IOException | RuntimeException e) {
+            log.debug("Could not close socket {}: {}", session.getId(), e.getMessage());
         }
     }
 

@@ -74,7 +74,10 @@ public class DemoData implements ApplicationRunner {
         memberships.save(new Membership(alpha, carol, WorkspaceRole.GUEST));
         memberships.save(new Membership(beta, bob, WorkspaceRole.OWNER));
 
-        Board alphaBoard = boards.save(new Board(alpha, "Alpha board"));
+        Board alphaBoard = new Board(alpha, "Alpha board");
+        alphaBoard.showToGuests(true);
+        boards.save(alphaBoard);
+        boards.save(new Board(alpha, "Alpha internal")); // hidden from the guest carol
         elements.save(new BoardElement(alphaBoard, ElementType.TEXT, 40, 40, 260, 90, "Paspausk Run ant Java bloko"));
         elements.save(new BoardElement(alphaBoard, ElementType.CODE, 40, 160, 460, 300, HELLO));
         Board betaBoard = boards.save(new Board(beta, "Beta secret board"));

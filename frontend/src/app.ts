@@ -44,6 +44,10 @@ interface BoardView {
     plan: Plan;
     /** Only the owner gets it; null for everyone else. */
     inviteCode: string | null;
+    /** Guests see only boards shared with them; new boards are hidden. */
+    guestVisible: boolean;
+    /** Workspace setting (owner): guests may run code too. */
+    guestsMayRun: boolean;
     elements: BoardElement[];
 }
 
@@ -577,6 +581,11 @@ async function openBoard(boardId: number) {
     current = board;
     // Only hides what the role cannot do; the server enforces it anyway
     document.body.dataset.role = board.role;
+    document.body.dataset.guestsRun = String(board.guestsMayRun);
+    $<HTMLElement>('guest-visible-box').hidden = board.role === 'GUEST';
+    $<HTMLInputElement>('guest-visible').checked = board.guestVisible;
+    $<HTMLElement>('guests-run-box').hidden = board.role !== 'OWNER';
+    $<HTMLInputElement>('guests-run').checked = board.guestsMayRun;
     $<HTMLElement>('role').textContent = ROLE_LABEL[board.role];
     $<HTMLElement>('plan').textContent = board.plan;
     const planSwitch = $<HTMLButtonElement>('plan-switch');
@@ -602,8 +611,14 @@ function connect(boardId: number) {
         if (event.type === 'upsert') render(event.element);
         else drop(event.id);
     };
-    ws.onclose = () => {
+    ws.onclose = event => {
         live.classList.remove('on');
+        if (event.code === 4403 && socket === ws) { // a member hid this board from guests
+            socket = null;
+            showError('Ši lenta nebebendrinama su svečiais');
+            loadBoards().catch(showError);
+            return;
+        }
         // reconnect and resync if this is still the open board
         if (socket === ws) setTimeout(() => socket === ws && openBoard(boardId).catch(showError), 2000);
     };
@@ -622,8 +637,24 @@ async function loadBoards(selectId?: number) {
         select.append(group);
     }
     const fromHash = Number(new URLSearchParams(location.hash.slice(1)).get('board'));
-    const target = selectId ?? (fromHash || Number(select.options[0]?.value));
-    if (target) await openBoard(target);
+    const listed = (id: number) => [...select.options].some(o => Number(o.value) === id);
+    // a board from the address that is not in the list (hidden from guests, deleted) falls back to the first one
+    const target = selectId ?? (listed(fromHash) ? fromHash : Number(select.options[0]?.value));
+    if (target) {
+        await openBoard(target);
+        return;
+    }
+    socket?.close();
+    socket = null;
+    current = null;
+    $<HTMLElement>('guest-visible-box').hidden = true;
+    $<HTMLElement>('guests-run-box').hidden = true;
+    elements.clear();
+    nodes.clear();
+    const empty = document.createElement('p');
+    empty.className = 'empty-board';
+    empty.textContent = 'Nėra lentų, kurias galėtum matyti. Paprašyk team\'o nario pasidalinti lenta su svečiais.';
+    boardEl.replaceChildren(empty);
 }
 
 async function newBoard() {
@@ -710,6 +741,28 @@ async function newInviteCode() {
 }
 
 /** Owner only (the server answers 403 to anyone else); applies from the next Run. */
+async function setGuestVisible(visible: boolean) {
+    if (!current) return;
+    await api('PUT', `/api/boards/${current.id}/guest-visible`, {visible});
+    current.guestVisible = visible;
+}
+
+async function setGuestsMayRun(allowed: boolean) {
+    if (!current) return;
+    await api('PUT', `/api/workspaces/${current.workspaceId}/guests-may-run`, {allowed});
+    current.guestsMayRun = allowed;
+    document.body.dataset.guestsRun = String(allowed);
+}
+
+/** Sends a switch's new state; if the server refuses, the switch goes back. */
+function bindSwitch(id: string, send: (on: boolean) => Promise<void>) {
+    const box = $<HTMLInputElement>(id);
+    box.addEventListener('change', () => send(box.checked).catch(e => {
+        box.checked = !box.checked;
+        showError(e);
+    }));
+}
+
 async function switchPlan() {
     if (!current) return;
     const plan: Plan = current.plan === 'FREE' ? 'PRO' : 'FREE';
@@ -726,6 +779,8 @@ async function logout() {
 async function start() {
     $<HTMLButtonElement>('logout').addEventListener('click', () => logout().catch(showError));
     $<HTMLButtonElement>('plan-switch').addEventListener('click', () => switchPlan().catch(showError));
+    bindSwitch('guest-visible', setGuestVisible);
+    bindSwitch('guests-run', setGuestsMayRun);
     $<HTMLButtonElement>('invite-copy').addEventListener('click', () => copyInviteLink().catch(showError));
     $<HTMLButtonElement>('invite-new').addEventListener('click', () => newInviteCode().catch(showError));
     $<HTMLButtonElement>('requests').addEventListener('click', () => {

@@ -19,6 +19,8 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -72,7 +74,13 @@ public class BoardController {
 
     /** inviteCode is null for everyone but the owner. */
     record BoardView(Long id, String name, Long workspaceId, String workspaceName, WorkspaceRole role, Plan plan,
-                     String inviteCode, List<BoardElement> elements) {
+                     String inviteCode, boolean guestVisible, boolean guestsMayRun, List<BoardElement> elements) {
+    }
+
+    record GuestVisibility(@NotNull Boolean visible) {
+    }
+
+    record GuestRunning(@NotNull Boolean allowed) {
     }
 
     /** A board the caller may use, its (already loaded) workspace, and the caller's role there. */
@@ -106,8 +114,10 @@ public class BoardController {
         return memberships.findMine(user.getName()).stream()
                 .map(m -> {
                     Workspace w = m.getWorkspace();
+                    boolean guest = m.getRole() == WorkspaceRole.GUEST;
                     return new WorkspaceView(w.getId(), w.getName(), m.getRole(), w.getPlan(), boards.findByWorkspaceIdOrderById(w.getId())
-                            .stream().map(b -> new BoardSummary(b.getId(), b.getName())).toList());
+                            .stream().filter(b -> !guest || b.isGuestVisible())
+                            .map(b -> new BoardSummary(b.getId(), b.getName())).toList());
                 })
                 .toList();
     }
@@ -134,6 +144,35 @@ public class BoardController {
         return Map.of("plan", request.plan());
     }
 
+    /** Per-tenant setting, owner only; applies from the next Run. */
+    @PutMapping("/workspaces/{workspaceId}/guests-may-run")
+    @Transactional
+    Map<String, Boolean> guestsMayRun(@PathVariable Long workspaceId, @Valid @RequestBody GuestRunning request, Principal user) {
+        Membership membership = memberships.findByWorkspace_IdAndUser_Username(workspaceId, user.getName())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
+        require(membership.getRole(), Permission.MANAGE_WORKSPACE);
+        membership.getWorkspace().letGuestsRun(request.allowed());
+        return Map.of("guestsMayRun", request.allowed());
+    }
+
+    /** Hiding a board also disconnects guests that are watching it, so they stop getting its changes at once. */
+    @PutMapping("/boards/{boardId}/guest-visible")
+    @Transactional
+    Map<String, Boolean> guestVisible(@PathVariable Long boardId, @Valid @RequestBody GuestVisibility request, Principal user) {
+        Board board = access(boardId, user, Permission.MANAGE_BOARDS).board();
+        board.showToGuests(request.visible());
+        if (!request.visible()) {
+            // after the commit, so the sockets' access check already sees the board as hidden
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    sockets.closeSocketsWithoutAccess(boardId);
+                }
+            });
+        }
+        return Map.of("guestVisible", request.visible());
+    }
+
     @GetMapping("/boards/{boardId}")
     @Transactional(readOnly = true)
     BoardView board(@PathVariable Long boardId, Principal user) {
@@ -142,7 +181,8 @@ public class BoardController {
         Workspace workspace = access.workspace();
         String inviteCode = access.role().allows(Permission.MANAGE_WORKSPACE) ? workspace.getInviteCode() : null;
         return new BoardView(board.getId(), board.getName(), workspace.getId(), workspace.getName(), access.role(),
-                workspace.getPlan(), inviteCode, elements.findByBoardIdOrderById(boardId));
+                workspace.getPlan(), inviteCode, board.isGuestVisible(), workspace.isGuestsMayRun(),
+                elements.findByBoardIdOrderById(boardId));
     }
 
     @PostMapping("/boards/{boardId}/elements")
@@ -234,8 +274,11 @@ public class BoardController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         Membership membership = memberships.findByWorkspace_IdAndUser_Username(board.getWorkspace().getId(), user.getName())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        require(membership.getRole(), needed);
-        return new Access(board, membership.getWorkspace(), membership.getRole());
+        Workspace workspace = membership.getWorkspace();
+        if (!workspace.allows(membership.getRole(), needed)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Role " + membership.getRole() + " may not " + needed);
+        }
+        return new Access(board, workspace, membership.getRole());
     }
 
     /** The workspace's plan, translated into the execution engine's terms. */

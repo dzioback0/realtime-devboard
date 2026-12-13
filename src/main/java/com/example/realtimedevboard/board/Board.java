@@ -8,6 +8,7 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.ManyToOne;
+import org.hibernate.annotations.ColumnDefault;
 
 @Entity
 public class Board {
@@ -21,6 +22,11 @@ public class Board {
 
     @Column(nullable = false)
     private String name;
+
+    /** Guests of the workspace see only these boards; a new board is hidden from them (least privilege). */
+    @Column(nullable = false)
+    @ColumnDefault("false")
+    private boolean guestVisible;
 
     protected Board() {
     }
@@ -40,5 +46,13 @@ public class Board {
 
     public String getName() {
         return name;
+    }
+
+    public boolean isGuestVisible() {
+        return guestVisible;
+    }
+
+    public void showToGuests(boolean visible) {
+        this.guestVisible = visible;
     }
 }

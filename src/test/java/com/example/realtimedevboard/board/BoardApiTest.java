@@ -79,6 +79,58 @@ class BoardApiTest {
                 .contains("\"language\":null");
     }
 
+    // A new board is hidden from guests: for them it does not exist (404, not in the list, no socket)
+    // until a member shares it. Hiding it again disconnects the guest's socket at once.
+    @Test
+    void guestSeesOnlyBoardsSharedWithGuests() throws Exception {
+        TestSession adam = TestSession.login(port, "adam", PASSWORD);
+        TestSession carol = TestSession.login(port, "carol", PASSWORD);
+        var created = adam.send("POST", "/api/workspaces/" + alphaWorkspace + "/boards", "{\"name\":\"Members only\"}");
+        long hidden = Long.parseLong(created.body().replaceAll(".*\"id\":(\\d+).*", "$1"));
+
+        assertThat(carol.send("GET", "/api/boards/" + hidden, null).statusCode()).isEqualTo(404);
+        assertThat(carol.send("GET", "/api/workspaces", null).body()).doesNotContain("Members only").contains("Alpha board");
+        assertThatThrownBy(() -> carol.connect(hidden, null)).isInstanceOf(CompletionException.class);
+        assertThat(carol.send("PUT", "/api/boards/" + alphaBoard + "/guest-visible", "{\"visible\":false}").statusCode())
+                .isEqualTo(403);
+
+        assertThat(adam.send("PUT", "/api/boards/" + hidden + "/guest-visible", "{\"visible\":true}").statusCode()).isEqualTo(200);
+        assertThat(carol.send("GET", "/api/boards/" + hidden, null).body()).contains("\"guestVisible\":true");
+        TestSession.Socket carolSocket = carol.connect(hidden, null);
+
+        assertThat(adam.send("PUT", "/api/boards/" + hidden + "/guest-visible", "{\"visible\":false}").statusCode()).isEqualTo(200);
+        assertThat(carolSocket.closed.poll(5, TimeUnit.SECONDS)).isEqualTo(4403);
+        assertThat(carol.send("GET", "/api/boards/" + hidden, null).statusCode()).isEqualTo(404);
+    }
+
+    // Per-tenant setting: only the owner decides whether guests may run code in the workspace.
+    // A TEXT element is "run" so the request stops at 400 after the permission check, without Docker.
+    @Test
+    void ownerDecidesWhetherGuestsMayRunCode() throws Exception {
+        TestSession alice = TestSession.login(port, "alice", PASSWORD);
+        TestSession adam = TestSession.login(port, "adam", PASSWORD);
+        TestSession carol = TestSession.login(port, "carol", PASSWORD);
+        long text = elements.findByBoardIdOrderById(alphaBoard).stream().filter(e -> e.getType() == ElementType.TEXT)
+                .findFirst().orElseThrow().getId();
+        String runText = "/api/boards/" + alphaBoard + "/elements/" + text + "/run";
+        String setting = "/api/workspaces/" + alphaWorkspace + "/guests-may-run";
+
+        assertThat(carol.send("POST", runText, null).statusCode()).isEqualTo(403);
+        assertThat(adam.send("PUT", setting, "{\"allowed\":true}").statusCode()).isEqualTo(403);
+        assertThat(carol.send("PUT", setting, "{\"allowed\":true}").statusCode()).isEqualTo(403);
+        try {
+            assertThat(alice.send("PUT", setting, "{\"allowed\":true}").statusCode()).isEqualTo(200);
+            assertThat(carol.send("GET", "/api/boards/" + alphaBoard, null).body()).contains("\"guestsMayRun\":true");
+            assertThat(carol.send("POST", runText, null).statusCode()).isEqualTo(400); // past the permission check
+            // the setting adds RUN only, nothing else
+            assertThat(carol.send("POST", "/api/workspaces/" + alphaWorkspace + "/boards", "{\"name\":\"x\"}").statusCode())
+                    .isEqualTo(403);
+        } finally {
+            alice.send("PUT", setting, "{\"allowed\":false}");
+        }
+        assertThat(carol.send("POST", runText, null).statusCode()).isEqualTo(403);
+    }
+
     @Test
     void loginSessionIsStoredInTheDatabase() throws Exception {
         TestSession alice = TestSession.login(port, "alice", PASSWORD);

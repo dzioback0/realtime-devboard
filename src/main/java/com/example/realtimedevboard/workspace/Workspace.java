@@ -32,6 +32,11 @@ public class Workspace {
     @Column(unique = true, length = 16)
     private String inviteCode = Secrets.inviteCode();
 
+    /** Per-tenant setting: the owner may let guests run code (on the workspace's plan limits). */
+    @Column(nullable = false)
+    @ColumnDefault("false")
+    private boolean guestsMayRun;
+
     protected Workspace() {
     }
 
@@ -63,6 +68,20 @@ public class Workspace {
     /** The old code stops working at once (e.g. it was shared with the wrong people). */
     public void regenerateInviteCode() {
         this.inviteCode = Secrets.inviteCode();
+    }
+
+    public boolean isGuestsMayRun() {
+        return guestsMayRun;
+    }
+
+    public void letGuestsRun(boolean allowed) {
+        this.guestsMayRun = allowed;
+    }
+
+    /** The role's permissions plus what this workspace's settings add (today: guests may run code). */
+    public boolean allows(WorkspaceRole role, Permission permission) {
+        return role.allows(permission)
+                || (role == WorkspaceRole.GUEST && permission == Permission.RUN && guestsMayRun);
     }
 
     /** Demo plan switch: there is no payment integration, the owner simply picks the plan. */
