@@ -13,8 +13,8 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
 /**
- * A user's membership in a workspace, with a role. Replaces the plain user-workspace join table:
- * a join table cannot hold the extra role column, so the link became an entity of its own.
+ * Naudotojo narystė darbo erdvėje su role. Pakeičia paprastą naudotojo ir darbo erdvės jungimo lentelę:
+ * jungimo lentelėje negalima laikyti papildomo rolės stulpelio, todėl ryšys tapo atskira esybe.
  */
 @Entity
 @Table(name = "membership", uniqueConstraints = @UniqueConstraint(columnNames = {"workspace_id", "user_id"}))

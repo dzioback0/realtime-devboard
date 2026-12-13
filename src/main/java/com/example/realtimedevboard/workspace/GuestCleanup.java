@@ -12,18 +12,18 @@ import java.time.Duration;
 import java.time.Instant;
 
 /**
- * A guest lives as long as their session. Sessions end after 30 minutes without requests (or on log out) and
- * Spring Session removes them; this job then removes the guest's account, membership and join request.
- * What the guest drew on the board stays: elements do not belong to their author.
+ * Svečias gyvuoja tiek, kiek jo sesija. Sesija baigiasi po 30 min. be užklausų (arba atsijungus), ir
+ * Spring Session ją pašalina; tada ši užduotis ištrina svečio paskyrą, narystę ir prisijungimo užklausą.
+ * Ką svečias nupiešė lentoje, lieka: elementai nepriklauso jų autoriui.
  */
 @Component
 class GuestCleanup {
 
     private static final Logger log = LoggerFactory.getLogger(GuestCleanup.class);
 
-    /** An approved guest has this long to claim the request (log in); after that the approval is void. */
+    /** Priimtas svečias turi tiek laiko atsiimti užklausą (prisijungti); vėliau leidimas nebegalioja. */
     static final Duration GRACE = JoinRequest.LIFETIME.plusMinutes(5);
-    /** Declined, cancelled and expired requests are kept a while for the owner, then removed. */
+    /** Atmestos, atšauktos ir pasibaigusios užklausos kurį laiką laikomos savininkui, paskui ištrinamos. */
     static final Duration KEEP_UNUSED = Duration.ofHours(1);
 
     private final JoinRequestRepository requests;
@@ -50,7 +50,7 @@ class GuestCleanup {
         }
     }
 
-    /** @return how many guest accounts were removed */
+    /** @return kiek svečių paskyrų ištrinta */
     @Transactional
     public int removeGuestsWithoutSession() {
         Instant now = clock.instant();
@@ -69,7 +69,7 @@ class GuestCleanup {
         return removed;
     }
 
-    /** Spring Session JDBC keeps the logged-in user's name in PRINCIPAL_NAME; EXPIRY_TIME is epoch milliseconds. */
+    /** Spring Session JDBC prisijungusio naudotojo vardą laiko PRINCIPAL_NAME; EXPIRY_TIME yra milisekundės nuo epochos. */
     private boolean hasLiveSession(String username, Instant now) {
         Integer live = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM SPRING_SESSION WHERE PRINCIPAL_NAME = ? AND EXPIRY_TIME > ?",

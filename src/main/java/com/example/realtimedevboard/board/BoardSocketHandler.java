@@ -21,17 +21,17 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * /ws/boards/{boardId}: server-to-client change notifications for one board.
- * The handshake is allowed only for members of the board's workspace (the subscription is fixed per
- * connection). The channel is read-only: all changes go through the authorized REST API,
- * so any client message closes the connection.
+ * /ws/boards/{boardId}: vienos lentos pakeitimų pranešimai iš serverio klientui.
+ * Prisijungti leidžiama tik lentos darbo erdvės nariams (prenumerata nustatoma visam ryšiui).
+ * Kanalas tik skaitymui: visi pakeitimai eina per REST API su teisių patikra,
+ * todėl bet kokia kliento žinutė uždaro ryšį.
  */
 @Component
 public class BoardSocketHandler extends TextWebSocketHandler implements HandshakeInterceptor {
 
     private static final Logger log = LoggerFactory.getLogger(BoardSocketHandler.class);
     private static final String BOARD_ID = "boardId";
-    /** Application-defined close code (4000-4999); the client then reloads its list of boards. */
+    /** Mūsų pačių uždarymo kodas (4000-4999); jį gavęs klientas iš naujo įkelia lentų sąrašą. */
     static final CloseStatus HIDDEN_FROM_GUESTS = new CloseStatus(4403, "Board is no longer shared with guests");
 
     private final BoardRepository boards;
@@ -71,8 +71,8 @@ public class BoardSocketHandler extends TextWebSocketHandler implements Handshak
     public void afterConnectionEstablished(WebSocketSession session) {
         WebSocketSession safe = new ConcurrentWebSocketSessionDecorator(session, 5_000, 1024 * 1024);
         sessionsByBoard.computeIfAbsent(boardId(session), id -> new ConcurrentHashMap<>()).put(session.getId(), safe);
-        // The board may have been hidden between the handshake and this point (closeSocketsWithoutAccess ran
-        // before this socket was in the map): check once more now that it is registered.
+        // Lentą galėjo paslėpti tarp handshake ir šios vietos (closeSocketsWithoutAccess suveikė anksčiau,
+        // nei šis socket'as pateko į sąrašą): todėl patikriname dar kartą, kai jis jau užregistruotas.
         closeIfNoAccess(safe);
     }
 
@@ -104,8 +104,8 @@ public class BoardSocketHandler extends TextWebSocketHandler implements Handshak
         }
     }
 
-    /** After a board was hidden from guests: closes every socket whose user may no longer see the board.
-     * Asks the same query as the handshake, so it needs no own idea of who is a guest. */
+    /** Paslėpus lentą nuo svečių: uždaro kiekvieną socket'ą, kurio naudotojas lentos nebegali matyti.
+     * Naudoja tą pačią užklausą kaip handshake, todėl jam nereikia atskirai žinoti, kas yra svečias. */
     public void closeSocketsWithoutAccess(Long boardId) {
         Map<String, WebSocketSession> sessions = sessionsByBoard.get(boardId);
         if (sessions != null) {

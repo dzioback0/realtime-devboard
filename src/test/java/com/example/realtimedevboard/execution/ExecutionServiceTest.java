@@ -88,7 +88,7 @@ class ExecutionServiceTest {
         assertThat(service.runTimeout(new TenantQuota("workspace-1", Duration.ofSeconds(60), 1))).isEqualTo(Duration.ofSeconds(7));
     }
 
-    // not only the arithmetic above: the executor really receives the plan's limit
+    // ne tik aukščiau esanti aritmetika: vykdytojas tikrai gauna plano ribą
     @Test
     void planTimeoutReachesTheExecutor() {
         when(executor.execute(anyString(), any(Duration.class))).thenReturn(ExecutionResult.of(ExecutionStatus.SUCCESS, "ok"));
@@ -111,11 +111,11 @@ class ExecutionServiceTest {
 
         Thread slow = Thread.ofVirtual().start(() -> service.execute("java", "slow", free));
         assertThat(running.await(5, TimeUnit.SECONDS)).isTrue();
-        // the same workspace has used its only slot
+        // ta pati darbo erdvė jau užėmė savo vienintelę vietą
         assertThatThrownBy(() -> service.execute("java", "fast", free))
                 .isInstanceOfSatisfying(ResponseStatusException.class,
                         e -> assertThat(e.getStatusCode()).isEqualTo(HttpStatus.TOO_MANY_REQUESTS));
-        // another workspace is not blocked by it (the server still has a free slot)
+        // kita darbo erdvė dėl to neblokuojama (serveris dar turi laisvą vietą)
         assertThat(service.execute("java", "fast", new TenantQuota("workspace-2", Duration.ofSeconds(5), 1)).status())
                 .isEqualTo(ExecutionStatus.SUCCESS);
 

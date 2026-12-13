@@ -1,8 +1,8 @@
 package com.example.realtimedevboard.execution;
 
 /**
- * @param exitCode exit code of the last executed step (javac or java), null if it never finished
- * @param message  human readable explanation of the status (which limit, which phase)
+ * @param exitCode paskutinio įvykdyto žingsnio (kompiliavimo / patikros arba vykdymo) exit kodas; null, jei žingsnis nesibaigė
+ * @param message  žmogui suprantamas būsenos paaiškinimas (kuri riba, kuris etapas)
  */
 public record ExecutionResult(ExecutionStatus status, String stdout, String stderr,
                               Integer exitCode, long durationMs, String message) {

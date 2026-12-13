@@ -9,8 +9,8 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * Upgrades databases created by earlier versions; idempotent, runs on every start.
- * shortcut: hand-written SQL instead of Flyway, upgrade to Flyway once there is a second schema change.
+ * Atnaujina senesnių versijų sukurtas duomenų bazes; saugu vykdyti kelis kartus, vykdoma kiekvieno paleidimo metu.
+ * Supaprastinimas: rankomis rašytas SQL vietoj Flyway; pereiti prie Flyway, kai prireiks antro schemos pakeitimo.
  */
 @Component
 @Order(0)
@@ -25,12 +25,12 @@ class SchemaUpgrade implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) {
-        // ddl-auto=update never widens Hibernate's enum CHECK constraint, so ARROW would be rejected.
-        // Element types stay validated by the ElementType enum mapping in the application.
+        // ddl-auto=update niekada neišplečia Hibernate enum CHECK apribojimo, todėl ARROW būtų atmestas.
+        // Elementų tipus vis tiek tikrina ElementType enum aplikacijoje.
         jdbc.execute("ALTER TABLE board_element DROP CONSTRAINT IF EXISTS board_element_type_check");
-        // Same for languages: a third language must not need a database change.
+        // Tas pats su kalbomis: trečiai kalbai neturi reikėti keisti duomenų bazės.
         jdbc.execute("ALTER TABLE board_element DROP CONSTRAINT IF EXISTS board_element_language_check");
-        // Shapes used to keep their kind in content; content is now the label inside the shape.
+        // Anksčiau figūros forma buvo saugoma content lauke; dabar content yra užrašas figūros viduje.
         int moved = jdbc.update("UPDATE board_element SET shape = content, content = '' "
                 + "WHERE type = 'SHAPE' AND shape IS NULL AND content IN ('RECT', 'CIRCLE')");
         if (moved > 0) {

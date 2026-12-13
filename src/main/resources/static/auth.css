@@ -1,4 +1,4 @@
-/* Log in, Register and Join as a guest pages. Design ported from the Figma Make export (plain CSS, no Tailwind). */
+/* Prisijungimo, registracijos ir prisijungimo svečiu puslapiai. Dizainas perkeltas iš Figma Make eksporto (paprastas CSS, be Tailwind). */
 :root {
     --ink: #202333;
     --muted: #555e72;
@@ -35,7 +35,7 @@ code, .mono { font-family: var(--mono); }
 
 :where(a, button, input):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-/* layout */
+/* išdėstymas */
 .auth { display: grid; place-items: center; min-height: 100dvh; padding: 96px 16px; }
 .auth-wrap { width: 100%; max-width: 454px; }
 
@@ -62,13 +62,13 @@ h1:focus { outline: none; }
 .lead { margin: 8px 0 24px; line-height: 24px; color: var(--muted); }
 .muted { color: var(--muted); }
 
-/* alerts */
+/* pranešimai */
 .alert { display: flex; align-items: center; gap: 8px; margin-bottom: 16px; padding: 12px; border-radius: 8px; }
 .alert svg { flex-shrink: 0; }
 .alert-error { background: var(--bad-bg); color: var(--bad); }
 .alert-info { background: var(--lilac); color: var(--accent-dark); }
 
-/* forms */
+/* formos */
 .form { display: flex; flex-direction: column; gap: 16px; }
 .field { display: flex; flex-direction: column; gap: 6px; }
 .field label { font-weight: 600; }
@@ -76,7 +76,7 @@ h1:focus { outline: none; }
     background: #fff; color: var(--ink); font: inherit; }
 .input.mono { font-family: var(--mono); }
 .input::placeholder { color: var(--muted); }
-/* own show/hide button on password fields; the browser's own one (Edge) shows only while typing for the first time */
+/* savas rodyti / slėpti mygtukas slaptažodžio laukuose; naršyklės (Edge) mygtukas rodomas tik rašant pirmą kartą */
 .input::-ms-reveal, .input::-ms-clear { display: none; }
 .password-wrap { position: relative; }
 .password-wrap .input { padding-right: 48px; }
@@ -90,7 +90,7 @@ h1:focus { outline: none; }
 .field-error { color: var(--bad); }
 .notice { color: var(--accent-dark); }
 
-/* buttons */
+/* mygtukai */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 12px;
     border: 0; border-radius: 8px; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer;
     transition: background-color .15s, color .15s; }
@@ -106,7 +106,7 @@ h1:focus { outline: none; }
 
 .links { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin-top: 12px; }
 
-/* join request states */
+/* prisijungimo užklausos būsenos */
 .status { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 12px 0; text-align: center; }
 .status h1 { font-size: 24px; }
 .status-icon { display: grid; place-items: center; width: 48px; height: 48px; border-radius: 12px; }

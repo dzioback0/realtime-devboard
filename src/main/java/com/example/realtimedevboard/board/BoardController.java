@@ -38,10 +38,10 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Every endpoint resolves the board through the caller's workspace memberships; a client-supplied id
- * of another tenant's board/workspace gives 404 (same as non-existent, so ids do not leak).
- * A member whose role lacks the permission for the action gets 403 (they already know the board exists).
- * Concurrent edits: last write wins per whole element; every change is broadcast to the board's sockets.
+ * Kiekvienas endpoint'as lentą randa per kviečiančiojo narystes darbo erdvėse; jei klientas atsiunčia
+ * kito tenant'o lentos ar erdvės id, gauna 404 (kaip neegzistuojančiai, todėl id neišduodami).
+ * Narys, kurio rolė neturi teisės tam veiksmui, gauna 403 (jis ir taip žino, kad lenta yra).
+ * Pakeitimai vienu metu: paskutinis įrašas laimi visam elementui; kiekvienas pakeitimas siunčiamas lentos socket'ams.
  */
 @RestController
 @RequestMapping("/api")
@@ -72,7 +72,7 @@ public class BoardController {
     record WorkspaceView(Long id, String name, WorkspaceRole role, Plan plan, List<BoardSummary> boards) {
     }
 
-    /** inviteCode is null for everyone but the owner. */
+    /** inviteCode matomas tik savininkui, kitiems jis null. */
     record BoardView(Long id, String name, Long workspaceId, String workspaceName, WorkspaceRole role, Plan plan,
                      String inviteCode, boolean guestVisible, boolean guestsMayRun, List<BoardElement> elements) {
     }
@@ -83,7 +83,7 @@ public class BoardController {
     record GuestRunning(@NotNull Boolean allowed) {
     }
 
-    /** A board the caller may use, its (already loaded) workspace, and the caller's role there. */
+    /** Lenta, kurią kviečiantysis gali naudoti, jos (jau įkelta) darbo erdvė ir jo rolė joje. */
     private record Access(Board board, Workspace workspace, WorkspaceRole role) {
     }
 
@@ -133,7 +133,7 @@ public class BoardController {
         return new BoardSummary(board.getId(), board.getName());
     }
 
-    /** Only the owner may change the plan; it applies from the next Run. */
+    /** Planą keisti gali tik savininkas; naujas planas galioja nuo kito Run. */
     @PutMapping("/workspaces/{workspaceId}/plan")
     @Transactional
     Map<String, Plan> changePlan(@PathVariable Long workspaceId, @Valid @RequestBody PlanChange request, Principal user) {
@@ -144,7 +144,7 @@ public class BoardController {
         return Map.of("plan", request.plan());
     }
 
-    /** Per-tenant setting, owner only; applies from the next Run. */
+    /** Darbo erdvės nustatymas, tik savininkui; galioja nuo kito Run. */
     @PutMapping("/workspaces/{workspaceId}/guests-may-run")
     @Transactional
     Map<String, Boolean> guestsMayRun(@PathVariable Long workspaceId, @Valid @RequestBody GuestRunning request, Principal user) {
@@ -155,14 +155,14 @@ public class BoardController {
         return Map.of("guestsMayRun", request.allowed());
     }
 
-    /** Hiding a board also disconnects guests that are watching it, so they stop getting its changes at once. */
+    /** Paslėpus lentą, ją žiūrintys svečiai iškart atjungiami, kad nebegautų jos pakeitimų. */
     @PutMapping("/boards/{boardId}/guest-visible")
     @Transactional
     Map<String, Boolean> guestVisible(@PathVariable Long boardId, @Valid @RequestBody GuestVisibility request, Principal user) {
         Board board = access(boardId, user, Permission.MANAGE_BOARDS).board();
         board.showToGuests(request.visible());
         if (!request.visible()) {
-            // after the commit, so the sockets' access check already sees the board as hidden
+            // po commit'o, kad socket'ų prieigos patikra jau matytų lentą paslėptą
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
                 @Override
                 public void afterCommit() {
@@ -192,8 +192,8 @@ public class BoardController {
         Board board = access(boardId, user, Permission.EDIT).board();
         requireValidKindFields(r.type(), r);
         BoardElement element = new BoardElement(board, r.type(), 0, 0, 20, 20, null);
-        element.useLanguage(r.language()); // only on create: a Java block does not turn into a Python one
-        element.moveToLayer(elements.topLayer(boardId) + 1); // a new element starts on top
+        element.useLanguage(r.language()); // tik kuriant: Java blokas netampa Python bloku
+        element.moveToLayer(elements.topLayer(boardId) + 1); // naujas elementas atsiranda viršuje
         apply(element, r, boardId);
         elements.save(element);
         sockets.publish(boardId, Map.of("type", "upsert", "element", element));
@@ -211,13 +211,13 @@ public class BoardController {
         return element;
     }
 
-    /** Puts the element above all others on the board; everyone gets the new layer through the socket.
-     * The server picks the number (not the client), so two users never compute it from different states. */
+    /** Iškelia elementą virš visų kitų lentoje; naują sluoksnį visi gauna per socket'ą.
+     * Numerį parenka serveris (ne klientas), todėl du naudotojai jo neskaičiuoja iš skirtingų būsenų. */
     @PostMapping("/boards/{boardId}/elements/{elementId}/front")
     @Transactional
     BoardElement bringToFront(@PathVariable Long boardId, @PathVariable Long elementId, Principal user) {
         BoardElement element = accessibleElement(boardId, elementId, user, Permission.EDIT);
-        // The client asks only when the element is not alone on top, so a click never needs a second check here.
+        // Klientas klausia tik tada, kai elementas dar nėra vienas viršuje, todėl čia antros patikros nereikia.
         element.moveToLayer(elements.topLayer(boardId) + 1);
         sockets.publish(boardId, Map.of("type", "upsert", "element", element));
         return element;
@@ -231,7 +231,7 @@ public class BoardController {
         sockets.publish(boardId, Map.of("type", "delete", "id", elementId));
     }
 
-    /** Not transactional on purpose: execution may take ~25 s and must not hold a DB connection. */
+    /** Specialiai be transakcijos: vykdymas gali trukti ~25 s ir neturi užimti DB ryšio. */
     @PostMapping("/boards/{boardId}/elements/{elementId}/run")
     ExecutionResult run(@PathVariable Long boardId, @PathVariable Long elementId, Principal user) {
         Workspace workspace = access(boardId, user, Permission.RUN).workspace();
@@ -241,7 +241,7 @@ public class BoardController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Only code elements can be run");
         }
         ExecutionResult result = execution.execute(element.getLanguage().name(), element.getContent(), quotaOf(workspace));
-        // Reload: the code may have been edited while it ran; only the result columns are ours to change.
+        // Nuskaitome iš naujo: kol programa veikė, kodą galėjo kas nors pakeisti; keičiame tik rezultato stulpelius.
         elements.findByIdAndBoardId(elementId, boardId).ifPresent(fresh -> {
             fresh.recordRun(result);
             elements.save(fresh);
@@ -250,9 +250,9 @@ public class BoardController {
         return result;
     }
 
-    /** A SHAPE needs a known kind, an ARROW needs its end point; other types ignore these fields. */
+    /** SHAPE reikia žinomos formos, ARROW reikia galo taško; kiti tipai šių laukų nenaudoja. */
     private static void requireValidKindFields(ElementType type, ElementRequest r) {
-        // Set.of(...).contains(null) throws, hence the explicit null check
+        // Set.of(...).contains(null) meta klaidą, todėl null tikriname atskirai
         if (type == ElementType.SHAPE && (r.shape() == null || !SHAPE_KINDS.contains(r.shape()))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Shape must be one of " + SHAPE_KINDS);
         }
@@ -271,7 +271,7 @@ public class BoardController {
         element.attach(arrow ? attachable(r.startId(), boardId) : null, arrow ? attachable(r.endId(), boardId) : null);
     }
 
-    /** An arrow end may only point at a non-arrow element of the same board (never another tenant's element). */
+    /** Rodyklės galas gali rodyti tik į tos pačios lentos ne rodyklės elementą (niekada į kito tenant'o elementą). */
     private Long attachable(Long targetId, Long boardId) {
         if (targetId == null) {
             return null;
@@ -281,7 +281,7 @@ public class BoardController {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Arrow can only attach to an element of this board"));
     }
 
-    /** Not a member: 404 (the board might as well not exist). A member without the permission: 403. */
+    /** Ne narys: 404 (tarsi lentos nebūtų). Narys be teisės: 403. */
     private Access access(Long boardId, Principal user, Permission needed) {
         Board board = boards.findAccessible(boardId, user.getName())
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
@@ -294,7 +294,7 @@ public class BoardController {
         return new Access(board, workspace, membership.getRole());
     }
 
-    /** The workspace's plan, translated into the execution engine's terms. */
+    /** Darbo erdvės planas, išverstas į vykdymo modulio sąvokas. */
     private TenantQuota quotaOf(Workspace workspace) {
         PlanProperties.PlanLimits limits = plans.of(workspace.getPlan());
         return new TenantQuota("workspace-" + workspace.getId(), limits.runTimeout(), limits.maxConcurrent());

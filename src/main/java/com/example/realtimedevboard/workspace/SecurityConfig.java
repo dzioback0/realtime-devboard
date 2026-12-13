@@ -14,27 +14,27 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 
-/** Form login on our own /login page; sessions are stored in the database (Spring Session JDBC). Accounts come from
- * registration (POST /api/register), approved guest join requests, or the demo data. */
+/** Prisijungimas per formą mūsų /login puslapyje; sesijos saugomos duomenų bazėje (Spring Session JDBC). Paskyros atsiranda iš
+ * registracijos (POST /api/register), priimtų svečių užklausų arba demo duomenų. */
 @Configuration
 public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http.authorizeHttpRequests(auth -> auth
-                        // our own account pages (AuthPageController) and the files they load
+                        // mūsų paskyrų puslapiai (AuthPageController) ir failai, kuriuos jie įkelia
                         .requestMatchers("/api/health", "/api/register", "/login", "/register", "/join", "/auth.css", "/auth.js", "/error").permitAll()
-                        // the guest side of join requests (the guest has no account yet; approve/decline stay protected)
+                        // svečio užklausų pusė (svečias dar neturi paskyros; priimti ir atmesti lieka apsaugota)
                         .requestMatchers(HttpMethod.POST, "/api/join-requests", "/api/join-requests/*/claim").permitAll()
                         .requestMatchers(HttpMethod.GET, "/api/join-requests/*").permitAll()
                         .requestMatchers(HttpMethod.DELETE, "/api/join-requests/*").permitAll()
                         .anyRequest().authenticated())
-                // POST /login is still handled by Spring Security; only the page is ours
+                // POST /login vis tiek apdoroja Spring Security; mūsų tik puslapis
                 .formLogin(form -> form.loginPage("/login").defaultSuccessUrl("/", true))
                 .logout(logout -> logout.logoutSuccessUrl("/login?logout"))
-                // SPA mode: token is sent by the TypeScript client in the X-XSRF-TOKEN header
+                // SPA režimas: TypeScript klientas žetoną siunčia X-XSRF-TOKEN antrašte
                 .csrf(csrf -> csrf.spa())
-                // API clients get 401 instead of a redirect to the login page
+                // API klientai gauna 401, o ne nukreipimą į prisijungimo puslapį
                 .exceptionHandling(e -> e.defaultAuthenticationEntryPointFor(
                         new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED),
                         PathPatternRequestMatcher.withDefaults().matcher("/api/**")));

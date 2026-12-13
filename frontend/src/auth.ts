@@ -1,11 +1,11 @@
-// Log in, Register and Join as a guest pages (served by AuthPageController).
-// Log in posts the form to Spring Security, Register calls POST /api/register,
-// Join as a guest calls /api/join-requests.
+// Prisijungimo, registracijos ir prisijungimo svečiu puslapiai (juos pateikia AuthPageController).
+// Prisijungimas siunčia formą į Spring Security, registracija kviečia POST /api/register,
+// prisijungimas svečiu kviečia /api/join-requests.
 
 const params = new URLSearchParams(location.search);
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
 
-// ---------- show / hide password ----------
+// ---------- rodyti / slėpti slaptažodį ----------
 
 const SVG = 'http://www.w3.org/2000/svg';
 
@@ -27,14 +27,14 @@ function eyeIcon(crossed: boolean): SVGSVGElement {
     return svg;
 }
 
-/** Every password field gets its own eye button, always visible (not only while typing for the first time). */
+/** Kiekvienas slaptažodžio laukas gauna savo akies mygtuką, visada matomą (ne tik rašant pirmą kartą). */
 function addPasswordToggles() {
     document.querySelectorAll<HTMLInputElement>('input[type="password"]').forEach(input => {
         const wrap = document.createElement('div');
         wrap.className = 'password-wrap';
         input.replaceWith(wrap);
         const eye = document.createElement('button');
-        eye.type = 'button'; // not a submit button of the form
+        eye.type = 'button'; // ne formos submit mygtukas
         eye.className = 'eye';
         const show = (visible: boolean) => {
             input.type = visible ? 'text' : 'password';
@@ -53,15 +53,15 @@ function addPasswordToggles() {
 
 addPasswordToggles();
 
-// ---------- log in ----------
+// ---------- prisijungimas ----------
 
-// Spring Security redirects to /login?error after a failed log-in and to /login?logout after logging out.
+// Po nesėkmingo prisijungimo Spring Security nukreipia į /login?error, o atsijungus į /login?logout.
 byId('login-error')?.toggleAttribute('hidden', !params.has('error'));
 byId('logged-out')?.toggleAttribute('hidden', !params.has('logout') || params.has('error'));
 byId('registered')?.toggleAttribute('hidden', !params.has('registered') || params.has('error'));
 
-// Our own messages under the fields (like Register and Join), not the browser's English bubble; the form itself
-// is still posted by the browser to Spring Security.
+// Mūsų pačių pranešimai po laukais (kaip registracijoje ir prisijungime svečiu), ne naršyklės angliškas burbulas; pačią formą
+// naršyklė vis tiek siunčia į Spring Security.
 const loginForm = byId<HTMLFormElement>('login-form');
 loginForm?.addEventListener('submit', event => {
     const username = byId<HTMLInputElement>('username')!;
@@ -73,13 +73,13 @@ loginForm?.addEventListener('submit', event => {
     }
 });
 
-/** The XSRF-TOKEN cookie is issued with the page (AuthPageController asks for the token). */
+/** XSRF-TOKEN slapukas išduodamas kartu su puslapiu (AuthPageController paprašo žetono). */
 function csrfToken(): string {
     const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
     return match ? decodeURIComponent(match[1]) : '';
 }
 
-// ---------- register ----------
+// ---------- registracija ----------
 
 function showFieldError(input: HTMLInputElement, message: string | null) {
     const error = byId<HTMLParagraphElement>(`${input.id}-error`);
@@ -143,9 +143,9 @@ registerForm?.addEventListener('submit', async event => {
     }
 });
 
-// ---------- join as a guest ----------
-// POST /api/join-requests, then poll its status every 2 s with the request's own token (X-Join-Token).
-// When an owner approves, /claim turns this browser into the guest's logged-in session.
+// ---------- prisijungimas svečiu ----------
+// POST /api/join-requests, tada kas 2 s tikriname būseną su pačios užklausos žetonu (X-Join-Token).
+// Kai savininkas priima, /claim šią naršyklę paverčia prisijungusia svečio sesija.
 
 type JoinState = 'form' | 'waiting' | 'approved' | 'declined' | 'expired';
 type JoinStatus = 'PENDING' | 'APPROVED' | 'DECLINED' | 'CANCELLED' | 'EXPIRED' | 'CLAIMED';
@@ -197,7 +197,7 @@ function startCountdown(end: number) {
 }
 
 function fillWaiting(name: string, code: string) {
-    // textContent, never innerHTML: the name is typed by an anonymous visitor
+    // textContent, niekada innerHTML: vardą įveda anoniminis lankytojas
     byId<HTMLElement>('waiting-name')!.textContent = name;
     byId<HTMLElement>('waiting-code')!.textContent = code;
 }
@@ -224,11 +224,11 @@ async function poll() {
             pollTimer = window.setTimeout(poll, POLL_MS);
         }
     } catch {
-        pollTimer = window.setTimeout(poll, POLL_MS); // network hiccup: keep waiting
+        pollTimer = window.setTimeout(poll, POLL_MS); // tinklo trikdis: laukiame toliau
     }
 }
 
-/** Approved: the server logs this browser in as the guest; then open the board from the invite link. */
+/** Priimta: serveris šią naršyklę prijungia kaip svečią; tada atidaroma lenta iš kvietimo nuorodos. */
 async function claim() {
     if (!request) return;
     const response = await joinApi('POST', `/api/join-requests/${request.id}/claim`);
@@ -273,7 +273,7 @@ if (joinForm) {
     const name = byId<HTMLInputElement>('guest-name')!;
     const code = byId<HTMLInputElement>('guest-code')!;
 
-    // An invite link carries the code (and the board): /join?code=k7f2-x9qa&board=5
+    // Kvietimo nuoroda turi kodą (ir lentą): /join?code=k7f2-x9qa&board=5
     code.value = params.get('code') ?? '';
     name.addEventListener('input', () => showFieldError(name, null));
     code.addEventListener('input', () => showFieldError(code, null));
@@ -303,7 +303,7 @@ if (joinForm) {
         else showJoinState('form');
     });
 
-    // Design check without a server round trip: /join?preview=waiting|approved|declined|expired
+    // Dizaino patikra be serverio: /join?preview=waiting|approved|declined|expired
     const preview = params.get('preview') as JoinState | null;
     if (preview && JOIN_STATES.includes(preview)) {
         fillWaiting('Tom', 'k7f2-x9qa');

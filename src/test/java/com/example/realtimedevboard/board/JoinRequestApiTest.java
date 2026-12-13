@@ -14,8 +14,8 @@ import java.util.regex.Pattern;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Join as a guest: a visitor without an account asks with the workspace's invite code, an owner decides,
- * and an approved visitor is logged in as a GUEST of that workspace only.
+ * Prisijungimas svečiu: lankytojas be paskyros prašo su darbo erdvės kvietimo kodu, savininkas sprendžia,
+ * o priimtas lankytojas prisijungia kaip GUEST tik toje darbo erdvėje.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
@@ -51,12 +51,12 @@ class JoinRequestApiTest {
     void ownerApprovesAndTheGuestBecomesAGuestOfThatWorkspaceOnly() throws Exception {
         TestSession alice = TestSession.demo(port, "alice");
         String code = inviteCode(alice, alphaBoard);
-        // only the owner is given the code
+        // kodą gauna tik savininkas
         assertThat(TestSession.demo(port, "carol").send("GET", "/api/boards/" + alphaBoard, null).body())
                 .contains("\"inviteCode\":null");
 
         TestSession tom = visitor();
-        // pasted with spaces and capital letters, as people do
+        // įklijuotas su tarpais ir didžiosiomis raidėmis, kaip daro žmonės
         HttpResponse<String> created = ask(tom, "Tom", " " + code.toUpperCase() + " ", alphaBoard);
         assertThat(created.statusCode()).isEqualTo(201);
         String request = "/api/join-requests/" + find(ID, created.body());
@@ -92,7 +92,7 @@ class JoinRequestApiTest {
         TestSession visitor = visitor();
 
         assertThat(ask(visitor, "Zed", "nope-nope", null).statusCode()).isEqualTo(404);
-        assertThat(ask(visitor, "alice", code, null).statusCode()).isEqualTo(409); // a registered user's name
+        assertThat(ask(visitor, "alice", code, null).statusCode()).isEqualTo(409); // registruoto naudotojo vardas
         assertThat(ask(visitor, "x", code, null).statusCode()).isEqualTo(400);
 
         HttpResponse<String> dora = ask(visitor, "Dora", code, null);
@@ -128,7 +128,7 @@ class JoinRequestApiTest {
         return find(INVITE_CODE, owner.send("GET", "/api/boards/" + boardId, null).body());
     }
 
-    /** A visitor without an account opens /join first (that issues the CSRF cookie), like the browser does. */
+    /** Lankytojas be paskyros pirma atidaro /join (tai išduoda CSRF slapuką), kaip daro naršyklė. */
     private TestSession visitor() throws Exception {
         TestSession visitor = TestSession.anonymous(port);
         visitor.send("GET", "/join", null);

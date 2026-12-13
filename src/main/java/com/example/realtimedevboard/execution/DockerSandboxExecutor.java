@@ -18,14 +18,14 @@ import java.util.concurrent.atomic.AtomicInteger;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 /**
- * Checks/compiles and runs one program in its own short-lived Docker container; the same sandbox for every
- * language (the subclasses only say which image, file and commands). Template method: the steps and all
- * limits are here, the language-specific parts are the abstract hooks.
+ * Patikrina arba sukompiliuoja ir paleidžia vieną programą atskirame trumpalaikiame Docker konteineryje; visoms
+ * kalboms tas pats sandbox'as (poklasiai nurodo tik atvaizdą, failą ir komandas). Template method: žingsniai ir visos
+ * ribos yra čia, o kalbai būdingos dalys yra abstraktūs metodai.
  * <p>
- * The container's main process is only {@code sleep}; the compile (or syntax check) and run steps are started
- * with {@code docker exec}, so the two phases get separate time limits. Any limit violation ends with {@code docker rm -f}, which
- * kills every process in the container (killing just the docker CLI process would leave them running).
- * {@code --rm} plus the finite sleep is a safety net if this JVM dies before cleanup.
+ * Pagrindinis konteinerio procesas yra tik {@code sleep}; kompiliavimas (arba sintaksės patikra) ir vykdymas paleidžiami
+ * per {@code docker exec}, todėl abu etapai turi atskiras laiko ribas. Viršijus bet kurią ribą, vykdoma {@code docker rm -f},
+ * kuri nužudo visus konteinerio procesus (nužudžius tik docker CLI procesą, jie liktų veikti).
+ * {@code --rm} ir baigtinis sleep yra atsarginis valymas, jei ši JVM nulūžtų prieš išvalymą.
  */
 public abstract class DockerSandboxExecutor implements CodeExecutor {
 
@@ -39,34 +39,34 @@ public abstract class DockerSandboxExecutor implements CodeExecutor {
         this.limits = limits;
     }
 
-    // ---------- what differs per language ----------
+    // ---------- kas skiriasi kiekvienai kalbai ----------
 
-    /** Docker image with the compiler or interpreter. */
+    /** Docker atvaizdas su kompiliatoriumi arba interpretatoriumi. */
     protected abstract String image();
 
-    /** Where the code is written inside the container (always under the /work tmpfs). */
+    /** Kur kodas įrašomas konteinerio viduje (visada /work tmpfs). */
     protected abstract String sourceFile();
 
-    /** Compiles, or only checks the syntax; exit code 0 = go on to run. */
+    /** Sukompiliuoja arba tik patikrina sintaksę; exit kodas 0 = galima vykdyti. */
     protected abstract List<String> compileCommand();
 
     protected abstract List<String> runCommand();
 
-    /** The compile step failed because of the user's code (not because of the sandbox). */
+    /** Kompiliavimas nepavyko dėl naudotojo kodo (ne dėl sandbox'o). */
     protected abstract boolean isCompileError(Step compile);
 
-    /** The program's own out-of-memory error (the kernel's OOM kill is detected separately, for every language). */
+    /** Pačios programos atminties klaida (branduolio OOM kill aptinkamas atskirai, visoms kalboms). */
     protected abstract boolean isOutOfMemoryError(Step run);
 
     protected abstract String outOfMemoryMessage();
 
-    // ---------- the same for every language ----------
+    // ---------- visoms kalboms vienodai ----------
 
     public ExecutionResult execute(String code) {
         return execute(code, limits.runTimeout());
     }
 
-    /** @param runTimeout the tenant's run limit (ExecutionService never passes more than the sandbox limit) */
+    /** @param runTimeout tenant'o vykdymo riba (ExecutionService niekada neperduoda daugiau nei sandbox riba) */
     @Override
     public ExecutionResult execute(String code, Duration runTimeout) {
         String name = "devboard-job-" + UUID.randomUUID();
@@ -104,7 +104,7 @@ public abstract class DockerSandboxExecutor implements CodeExecutor {
         String tmpfsOptions = ":rw,noexec,nosuid,nodev,size=" + limits.workdirSize() + ",mode=1777";
         return List.of("docker", "run", "-d", "--rm", "--name", name, "--label", LABEL,
                 "--network", "none",
-                "--memory", limits.memory(), "--memory-swap", limits.memory(), // equal values = no swap
+                "--memory", limits.memory(), "--memory-swap", limits.memory(), // vienodos reikšmės = be swap
                 "--cpus", limits.cpus(),
                 "--pids-limit", String.valueOf(limits.pidsLimit()),
                 "--read-only",
@@ -151,7 +151,7 @@ public abstract class DockerSandboxExecutor implements CodeExecutor {
             return result(ExecutionStatus.OUTPUT_LIMIT_EXCEEDED, s, ms,
                     "Output exceeded " + limits.outputLimitBytes() + " bytes; container and all its processes were stopped");
         }
-        // Evidence comes from the kernel cgroup counter, not from exit code 137 (a plain SIGKILL looks the same).
+        // Įrodymas imamas iš branduolio cgroup skaitiklio, ne iš exit kodo 137 (paprastas SIGKILL atrodo taip pat).
         if (oomKills > 0) {
             return result(ExecutionStatus.MEMORY_LIMIT_EXCEEDED, s, ms,
                     "Container memory limit (" + limits.memory() + ") exceeded: kernel OOM killer stopped a process");
@@ -174,10 +174,10 @@ public abstract class DockerSandboxExecutor implements CodeExecutor {
         return 0;
     }
 
-    /** Reads the container's cgroup v2 memory.events counter (written by the kernel, not by user code). */
+    /** Nuskaito konteinerio cgroup v2 memory.events skaitiklį (jį rašo branduolys, ne naudotojo kodas). */
     private long oomKillsIfAlive(String name, Step step) throws IOException, InterruptedException {
         if (step.timedOut() || step.outputExceeded()) {
-            return 0; // container was already removed; status is decided by the limit that fired
+            return 0; // konteineris jau pašalintas; būseną lemia suveikusi riba
         }
         Step events = runStep(exec(name, "cat", "/sys/fs/cgroup/memory.events"), null, DOCKER_CALL_TIMEOUT, null);
         if (events.exitCode() != 0) {
@@ -195,7 +195,7 @@ public abstract class DockerSandboxExecutor implements CodeExecutor {
                 in.write(stdin);
             }
         }
-        AtomicInteger budget = new AtomicInteger(limits.outputLimitBytes()); // shared by stdout + stderr
+        AtomicInteger budget = new AtomicInteger(limits.outputLimitBytes()); // bendra stdout + stderr
         AtomicBoolean exceeded = new AtomicBoolean();
         Runnable onExceeded = () -> {
             if (exceeded.compareAndSet(false, true)) {
@@ -204,7 +204,7 @@ public abstract class DockerSandboxExecutor implements CodeExecutor {
         };
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ByteArrayOutputStream err = new ByteArrayOutputStream();
-        // Both streams are drained concurrently, so a full stderr pipe can never block the program.
+        // Abu srautai skaitomi lygiagrečiai, todėl pilnas stderr kanalas niekada neužblokuos programos.
         Thread outReader = Thread.ofVirtual().start(() -> drain(process.getInputStream(), out, budget, onExceeded));
         Thread errReader = Thread.ofVirtual().start(() -> drain(process.getErrorStream(), err, budget, onExceeded));
 
@@ -229,11 +229,11 @@ public abstract class DockerSandboxExecutor implements CodeExecutor {
                     sink.write(buffer, 0, allowed);
                 }
                 if (allowed < n) {
-                    onExceeded.run(); // keep reading (and discarding) until the stream closes
+                    onExceeded.run(); // skaitome toliau (ir išmetame), kol srautas užsidarys
                 }
             }
         } catch (IOException ignored) {
-            // stream closed because the process was killed
+            // srautas užsidarė, nes procesas buvo nužudytas
         }
     }
 
@@ -287,7 +287,7 @@ public abstract class DockerSandboxExecutor implements CodeExecutor {
         }
     }
 
-    /** Outcome of one docker CLI call; exitCode is -1 when we killed it. */
+    /** Vieno docker CLI kvietimo rezultatas; exitCode yra -1, kai procesą nužudėme mes. */
     record Step(int exitCode, String stdout, String stderr, boolean timedOut, boolean outputExceeded) {
     }
 }

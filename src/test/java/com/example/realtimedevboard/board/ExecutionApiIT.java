@@ -11,7 +11,7 @@ import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Scenario 11 through the real API and the real Docker sandbox. Requires Docker. */
+/** Projektavimo dokumento scenarijus „Sistema po ribų“ per tikrą API ir tikrą Docker sandbox'ą. Reikia Docker. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
 class ExecutionApiIT {
@@ -37,7 +37,7 @@ class ExecutionApiIT {
                 throw new RuntimeException(e);
             }
         });
-        Thread.sleep(3000); // the program is now compiling or running inside its container
+        Thread.sleep(3000); // programa dabar kompiliuojama arba vykdoma savo konteineryje
         assertThat(running).isNotDone();
         long t0 = System.nanoTime();
         assertThat(TestSession.anonymous(port).send("GET", "/api/health", null).body()).contains("UP");
@@ -47,7 +47,7 @@ class ExecutionApiIT {
         HttpResponse<String> result = running.get();
         assertThat(result.statusCode()).isEqualTo(200);
         assertThat(result.body()).contains("\"status\":\"TIMEOUT\"");
-        // result is stored on the element (survives reload)
+        // rezultatas išsaugotas elemente (išlieka perkrovus)
         assertThat(alice.send("GET", "/api/boards/" + board, null).body()).contains("TIMEOUT");
 
         String helloElement = alice.send("POST", "/api/boards/" + board + "/elements",

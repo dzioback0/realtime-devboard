@@ -14,7 +14,7 @@ services:
       interval: 2s
       retries: 30
 
-  # Not long-running services: make `up` pull the sandbox images that the app starts per execution.
+  # Ne nuolat veikiančios paslaugos: dėl jų `up` parsiunčia sandbox atvaizdus, kuriuos aplikacija paleidžia kiekvienam vykdymui.
   sandbox-image:
     image: eclipse-temurin:21-jdk
     command: ["java", "-version"]
@@ -33,7 +33,7 @@ services:
       DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
       DEMO_PASSWORD_PREFIX: ${DEMO_PASSWORD_PREFIX:-demopass}
     volumes:
-      # Trust boundary: the app (trusted) controls Docker; sandbox containers never get this socket.
+      # Pasitikėjimo riba: Docker valdo aplikacija (patikima); sandbox konteineriai šio socket'o niekada negauna.
       - /var/run/docker.sock:/var/run/docker.sock
     depends_on:
       db:

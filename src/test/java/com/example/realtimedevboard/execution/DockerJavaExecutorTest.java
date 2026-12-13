@@ -8,7 +8,7 @@ import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Decision logic only. Real isolation is verified by DockerSandboxIT against Docker. */
+/** Tik sprendimų logika. Tikrą izoliaciją tikrina DockerSandboxIT su Docker. */
 class DockerJavaExecutorTest {
 
     static final ExecutionProperties LIMITS = new ExecutionProperties("eclipse-temurin:21-jdk",

@@ -10,7 +10,7 @@ import java.util.Optional;
 
 public interface MembershipRepository extends JpaRepository<Membership, Long> {
 
-    /** The user's workspaces with the user's role in each; the workspace is fetched in the same query. */
+    /** Naudotojo darbo erdvės su jo role kiekvienoje; darbo erdvė įkeliama ta pačia užklausa. */
     @Query("select m from Membership m join fetch m.workspace where m.user.username = :username order by m.workspace.id")
     List<Membership> findMine(@Param("username") String username);
 
@@ -18,7 +18,7 @@ public interface MembershipRepository extends JpaRepository<Membership, Long> {
     @Query("delete from Membership m where m.user = :user")
     int deleteByUser(@Param("user") AppUser user);
 
-    /** The workspace is fetched too: Run reads its plan outside a transaction. */
+    /** Darbo erdvė įkeliama kartu: Run jos planą skaito už transakcijos ribų. */
     @Query("select m from Membership m join fetch m.workspace where m.workspace.id = :workspaceId and m.user.username = :username")
     Optional<Membership> findByWorkspace_IdAndUser_Username(@Param("workspaceId") Long workspaceId, @Param("username") String username);
 }

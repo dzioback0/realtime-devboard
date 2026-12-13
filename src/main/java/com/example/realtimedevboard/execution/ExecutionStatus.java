@@ -8,6 +8,6 @@ public enum ExecutionStatus {
     MEMORY_LIMIT_EXCEEDED,
     OUTPUT_LIMIT_EXCEEDED,
     UNSUPPORTED_LANGUAGE,
-    /** Sandbox infrastructure failed (Docker missing, container could not start...). Never reported as success. */
+    /** Sugedo sandbox infrastruktūra (nėra Docker, konteineris nepasileido...). Niekada nerodoma kaip sėkmė. */
     EXECUTION_ERROR
 }

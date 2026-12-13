@@ -13,10 +13,10 @@ import java.io.IOException;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 /**
- * Serves the Log in, Register and Join as a guest pages (src/main/resources/auth/*.html).
- * They are not plain static files because the log-in form needs the CSRF token rendered into it
- * (the same thing Spring Security's generated login page did). Asking for the token here also makes
- * Spring Security issue the XSRF-TOKEN cookie.
+ * Pateikia prisijungimo, registracijos ir prisijungimo svečiu puslapius (src/main/resources/auth/*.html).
+ * Tai ne paprasti statiniai failai, nes į prisijungimo formą reikia įrašyti CSRF žetoną
+ * (taip darė ir Spring Security sugeneruotas prisijungimo puslapis). Paprašius žetono čia,
+ * Spring Security taip pat išduoda XSRF-TOKEN slapuką.
  */
 @Controller
 class AuthPageController {

@@ -17,7 +17,7 @@ public class WebSocketConfig implements WebSocketConfigurer {
 
     @Override
     public void registerWebSocketHandlers(WebSocketHandlerRegistry registry) {
-        // No setAllowedOrigins: Spring then accepts same-origin handshakes only (blocks cross-site socket hijacking).
+        // Be setAllowedOrigins Spring priima tik to paties origin prisijungimus (apsauga nuo cross-site socket hijacking).
         registry.addHandler(handler, "/ws/boards/*").addInterceptors(handler);
     }
 }

@@ -3,12 +3,12 @@ package com.example.realtimedevboard.execution;
 import java.time.Duration;
 
 /**
- * Limits of one tenant (in this app: a workspace, decided by its plan). The execution engine only sees
- * a key and numbers, so it stays independent of workspaces, roles and plans.
+ * Vieno tenant'o ribos (šioje aplikacijoje: darbo erdvės, pagal jos planą). Vykdymo modulis mato tik
+ * raktą ir skaičius, todėl nepriklauso nuo darbo erdvių, rolių ir planų.
  *
- * @param tenant         key the concurrency limit is counted per, e.g. "workspace-3"
- * @param runTimeout     run time limit; never more than the sandbox limit in application.properties
- * @param maxConcurrent  programs this tenant may run at the same time
+ * @param tenant         raktas, pagal kurį skaičiuojama lygiagretumo riba, pvz. "workspace-3"
+ * @param runTimeout     vykdymo laiko riba; niekada ne daugiau nei sandbox riba application.properties
+ * @param maxConcurrent  kiek programų šis tenant'as gali vykdyti vienu metu
  */
 public record TenantQuota(String tenant, Duration runTimeout, int maxConcurrent) {
 }

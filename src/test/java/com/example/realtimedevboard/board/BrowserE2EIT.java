@@ -25,9 +25,9 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * End-to-end through the browser UI: login, click Run on the seeded Java block, real result in the console;
- * a second browser session (the guest carol) sees the result and new elements in real time.
- * Requires Docker, Chrome and the built client (npm --prefix frontend run build).
+ * Testas per naršyklės sąsają: prisijungimas, Run paspaudimas demo Java bloke, tikras rezultatas konsolėje;
+ * antra naršyklės sesija (svečias carol) realiu laiku mato rezultatą ir naujus elementus.
+ * Reikia Docker, Chrome ir sukurto kliento (npm --prefix frontend run build).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
@@ -42,12 +42,12 @@ class BrowserE2EIT {
         drivers.forEach(WebDriver::quit);
     }
 
-    /** The UI re-renders consoles on every socket message, so a looked-up node may go stale mid-check. */
+    /** Sąsaja perpiešia konsoles po kiekvienos socket žinutės, todėl surastas elementas patikros metu gali pasenti. */
     private static WebDriverWait waitFor(WebDriver driver, int seconds) {
         return (WebDriverWait) new WebDriverWait(driver, Duration.ofSeconds(seconds)).ignoring(StaleElementReferenceException.class);
     }
 
-    /** The arrow end handle's center lies on the element's outline (3 px tolerance). */
+    /** Rodyklės galo rankenėlės centras yra ant elemento krašto (3 px paklaida). */
     private static boolean onBorder(Rectangle handle, Rectangle r) {
         double cx = handle.getX() + handle.getWidth() / 2.0, cy = handle.getY() + handle.getHeight() / 2.0;
         double left = r.getX(), right = r.getX() + r.getWidth(), top = r.getY(), bottom = r.getY() + r.getHeight();
@@ -87,11 +87,11 @@ class BrowserE2EIT {
         assertThat(finalStatus).startsWith("SUCCESS");
         assertThat(alice.findElement(By.cssSelector(".el.CODE .console pre.stdout")).getText()).isEqualTo("Hello");
 
-        // the other session got the execution result over the WebSocket, without reloading
+        // kita sesija gavo vykdymo rezultatą per WebSocket, neperkraudama puslapio
         waitFor(carol, 10).until(d -> d.findElement(status).getText().startsWith("SUCCESS"));
         assertThat(carol.findElement(By.cssSelector(".el.CODE .console pre.stdout")).getText()).isEqualTo("Hello");
 
-        // Run again with broken code: the old SUCCESS must not reappear while the new run is in progress
+        // Run dar kartą su sugadintu kodu: senas SUCCESS neturi vėl pasirodyti, kol vyksta naujas vykdymas
         WebElement code = alice.findElement(By.cssSelector(".el.CODE textarea"));
         code.clear();
         code.sendKeys("public class Main { int x = }");
@@ -109,7 +109,7 @@ class BrowserE2EIT {
         alice.findElement(By.cssSelector("[data-add=TEXT]")).click();
         waitFor(carol, 10).until(d -> d.findElements(By.cssSelector(".el")).size() == before + 1);
 
-        // resizing a text block by its corner handle reaches the other session
+        // teksto bloko dydžio keitimas kampo rankenėle pasiekia kitą sesiją
         WebElement text = alice.findElements(By.cssSelector(".el.TEXT")).getLast();
         int textWidth = text.getSize().getWidth();
         new Actions(alice).dragAndDropBy(text.findElement(By.cssSelector(".resize")), 60, 30).perform();
@@ -117,7 +117,7 @@ class BrowserE2EIT {
         waitFor(carol, 10).until(d -> d.findElement(By.cssSelector(".el[data-id='" + textId + "']"))
                 .getSize().getWidth() == textWidth + 60);
 
-        // circle: resize by the corner handle, double-click to write a label inside
+        // apskritimas: dydis keičiamas kampo rankenėle, dvigubas paspaudimas leidžia įrašyti užrašą viduje
         alice.findElement(By.cssSelector("[data-add=SHAPE][data-shape=CIRCLE]")).click();
         WebElement circle = waitFor(alice, 10)
                 .until(ExpectedConditions.visibilityOfElementLocated(By.cssSelector(".el.SHAPE.CIRCLE")));
@@ -128,11 +128,11 @@ class BrowserE2EIT {
         waitFor(carol, 10).until(d -> d.findElements(By.cssSelector(".el.SHAPE.CIRCLE .label")).stream()
                 .anyMatch(l -> "API".equals(l.getDomProperty("value"))));
 
-        // arrow: drop its end on a rectangle -> attached; moving the rectangle drags the end along (seen by carol)
+        // rodyklė: numetus jos galą ant stačiakampio, galas prikabinamas; perkėlus stačiakampį, galas juda kartu (mato ir carol)
         alice.findElement(By.cssSelector("[data-add=SHAPE][data-shape=RECT]")).click();
         WebElement rect = waitFor(alice, 10).until(d -> d.findElements(By.cssSelector(".el.SHAPE:not(.CIRCLE)")).stream()
                 .reduce((a, b) -> b).orElse(null));
-        new Actions(alice).dragAndDropBy(rect, 700, 250).perform(); // to an empty area of the board
+        new Actions(alice).dragAndDropBy(rect, 700, 250).perform(); // į tuščią lentos vietą
         alice.findElement(By.cssSelector("[data-add=ARROW]")).click();
         WebElement arrow = waitFor(alice, 10).until(d -> d.findElements(By.cssSelector(".el.ARROW")).stream()
                 .reduce((a, b) -> b).orElse(null));
@@ -147,7 +147,7 @@ class BrowserE2EIT {
         waitFor(carol, 10).until(d -> d.findElement(carolRect).getRect().getY() == rectYBefore + 150
                 && onBorder(d.findElement(carolEnd).getRect(), d.findElement(carolRect).getRect()));
 
-        // persisted: reload shows the stored result
+        // išsaugota: perkrovus rodomas išsaugotas rezultatas
         carol.navigate().refresh();
         WebElement console = waitFor(carol, 10)
                 .until(ExpectedConditions.visibilityOfElementLocated(status));

@@ -23,7 +23,7 @@ public class Board {
     @Column(nullable = false)
     private String name;
 
-    /** Guests of the workspace see only these boards; a new board is hidden from them (least privilege). */
+    /** Svečiai mato tik šias darbo erdvės lentas; nauja lenta nuo jų paslėpta (mažiausių teisių principas). */
     @Column(nullable = false)
     @ColumnDefault("false")
     private boolean guestVisible;

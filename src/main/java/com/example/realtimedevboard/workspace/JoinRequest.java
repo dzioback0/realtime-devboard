@@ -15,8 +15,8 @@ import java.time.Duration;
 import java.time.Instant;
 
 /**
- * "Guest Tom wants to join alice workspace": created by an anonymous visitor with the workspace's invite code,
- * decided by an owner. The visitor proves it is their request with a random token; only its hash is stored.
+ * „Svečias Tom nori prisijungti prie alice workspace“: sukuria anoniminis lankytojas su darbo erdvės kvietimo kodu,
+ * sprendžia savininkas. Lankytojas atsitiktiniu žetonu įrodo, kad užklausa jo; saugoma tik žetono maiša.
  */
 @Entity
 @Table(name = "join_request")
@@ -44,10 +44,10 @@ public class JoinRequest {
     @Column(nullable = false)
     private Instant createdAt;
 
-    /** Board the guest lands on (from the invite link), if it belongs to the workspace. */
+    /** Lenta, į kurią svečias pateks (iš kvietimo nuorodos), jei ji priklauso darbo erdvei. */
     private Long boardId;
 
-    /** The guest account, created when an owner approves. */
+    /** Svečio paskyra, sukuriama savininkui priėmus. */
     @ManyToOne(fetch = FetchType.LAZY)
     private AppUser guest;
 
@@ -62,7 +62,7 @@ public class JoinRequest {
         this.createdAt = createdAt;
     }
 
-    /** PENDING turns into EXPIRED by time alone, without a background job. */
+    /** PENDING tampa EXPIRED vien dėl laiko, be foninės užduoties. */
     JoinRequestStatus statusAt(Instant now) {
         if (status == JoinRequestStatus.PENDING && now.isAfter(expiresAt())) {
             return JoinRequestStatus.EXPIRED;

@@ -4,7 +4,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.time.Duration;
 
-/** What each plan allows (devboard.plans.free.*, devboard.plans.pro.*). Changing a plan needs no code change. */
+/** Ką leidžia kiekvienas planas (devboard.plans.free.*, devboard.plans.pro.*). Planui pakeisti kodo keisti nereikia. */
 @ConfigurationProperties("devboard.plans")
 public record PlanProperties(PlanLimits free, PlanLimits pro) {
 

@@ -7,15 +7,15 @@ import java.util.List;
 import java.util.regex.Pattern;
 
 /**
- * Python in the same sandbox as Java: same limits, read-only root, no network, nobody, no capabilities, and
- * /work stays noexec (the interpreter reads main.py, nothing in /work is executed). The "compile" step only
- * parses the code, so a syntax error is a COMPILATION_ERROR before anything runs.
+ * Python tame pačiame sandbox'e kaip Java: tos pačios ribos, read-only šaknis, be tinklo, nobody, be capabilities, o
+ * /work lieka noexec (interpretatorius skaito main.py, iš /work niekas nevykdoma). „Kompiliavimo“ žingsnis tik
+ * išanalizuoja kodą, todėl sintaksės klaida yra COMPILATION_ERROR dar prieš ką nors paleidžiant.
  */
 @Component
 public class DockerPythonExecutor extends DockerSandboxExecutor {
 
     private static final Pattern SYNTAX_ERROR = Pattern.compile("\\b(SyntaxError|IndentationError|TabError)\\b");
-    /** Parses without running and without writing .pyc files (the root file system is read-only anyway). */
+    /** Išanalizuoja nepaleisdamas ir nerašydamas .pyc failų (šaknies failų sistema ir taip read-only). */
     private static final String SYNTAX_CHECK =
             "import ast; ast.parse(open('/work/main.py', encoding='utf-8').read(), '/work/main.py')";
 
@@ -47,7 +47,7 @@ public class DockerPythonExecutor extends DockerSandboxExecutor {
         return List.of("python3", "-I", "-B", "-c", SYNTAX_CHECK);
     }
 
-    /** -I: isolated (ignores PYTHON* variables and user site-packages), -B: no .pyc, -u: output not buffered. */
+    /** -I: izoliuotas režimas (nepaiso PYTHON* kintamųjų ir naudotojo site-packages), -B: be .pyc, -u: išvestis be buferio. */
     @Override
     protected List<String> runCommand() {
         return List.of("python3", "-I", "-B", "-u", "/work/main.py");

@@ -24,13 +24,13 @@ import java.util.Map;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 /**
- * Public registration (POST /api/register, CSRF-protected like every other POST). A new user gets a workspace of
- * their own as OWNER on the FREE plan, with a starter board, and then logs in on /login as usual.
+ * Vieša registracija (POST /api/register, apsaugota CSRF, kaip ir kiekvienas kitas POST). Naujas naudotojas gauna savo
+ * darbo erdvę kaip OWNER su FREE planu ir pradine lenta, tada prisijungia per /login kaip įprasta.
  */
 @RestController
 class RegistrationController {
 
-    /** BCrypt only looks at the first 72 bytes of a password; longer ones are refused, not silently cut. */
+    /** BCrypt žiūri tik į pirmus 72 slaptažodžio baitus; ilgesni slaptažodžiai atmetami, o ne tyliai nukerpami. */
     static final int MAX_PASSWORD_BYTES = 72;
 
     private final AppUserRepository users;
@@ -68,7 +68,7 @@ class RegistrationController {
         try {
             user = users.saveAndFlush(new AppUser(request.username(), encoder.encode(request.password())));
         } catch (DataIntegrityViolationException e) {
-            throw taken(); // two registrations with the same name at the same moment: the unique column decides
+            throw taken(); // du registravimai tuo pačiu vardu tą pačią akimirką: sprendžia unikalus stulpelis
         }
         Workspace workspace = workspaces.save(new Workspace(request.username() + " workspace", Plan.FREE));
         memberships.save(new Membership(workspace, user, WorkspaceRole.OWNER));

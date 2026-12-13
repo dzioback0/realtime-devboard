@@ -14,7 +14,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.ManyToOne;
 import org.hibernate.annotations.ColumnDefault;
 
-/** A board item. A CODE element also keeps its last execution result, so the console survives a page reload. */
+/** Lentos elementas. CODE elementas saugo ir paskutinį vykdymo rezultatą, todėl konsolė išlieka perkrovus puslapį. */
 @Entity
 public class BoardElement {
 
@@ -36,30 +36,30 @@ public class BoardElement {
     private int width;
     private int height;
 
-    /** Text, code, or the label inside a shape. */
+    /** Tekstas, kodas arba užrašas figūros viduje. */
     @Column(length = MAX_CONTENT)
     private String content;
 
-    /** CODE only; chosen when the block is added and never changed. Null in rows from before Python = JAVA. */
+    /** Tik CODE; parenkama pridedant bloką ir niekada nekeičiama. Senose eilutėse (iš laikų prieš Python) null reiškia JAVA. */
     @Enumerated(EnumType.STRING)
     @Column(length = 10)
     private Language language;
 
-    /** SHAPE only: RECT or CIRCLE. */
+    /** Tik SHAPE: RECT arba CIRCLE. */
     @Column(length = 10)
     private String shape;
 
-    /** ARROW only: the arrow goes from (x, y) to (endX, endY); width/height are unused. */
+    /** Tik ARROW: rodyklė eina nuo (x, y) iki (endX, endY); width/height nenaudojami. */
     private Integer endX;
     private Integer endY;
 
-    /** ARROW only: elements of the same board the ends are attached to (null = free end). No FK: a deleted
-     * target just leaves the end free at its last saved point. */
+    /** Tik ARROW: tos pačios lentos elementai, prie kurių prikabinti galai (null = laisvas galas). Be FK: ištrynus
+     * elementą, galas tiesiog lieka laisvas paskutiniame išsaugotame taške. */
     private Long startId;
     private Long endId;
 
-    /** Layer: higher is drawn on top. The element you grab comes to the front for everyone (see bringToFront).
-     * Ties (e.g. rows from before layers) are drawn in id order. */
+    /** Sluoksnis: didesnis piešiamas viršuje. Paimtas elementas visiems iškeliamas į priekį (žr. bringToFront).
+     * Vienodi numeriai (pvz. senos eilutės iš laikų prieš sluoksnius) piešiami pagal id tvarką. */
     @Column(nullable = false)
     @ColumnDefault("0")
     private int z;
@@ -173,7 +173,7 @@ public class BoardElement {
         return endId;
     }
 
-    /** Null until the element has been run. */
+    /** Null, kol elementas dar nebuvo paleistas. */
     public ExecutionResult getLastRun() {
         return runStatus == null ? null
                 : new ExecutionResult(runStatus, runStdout, runStderr, runExitCode, runDurationMs, runMessage);

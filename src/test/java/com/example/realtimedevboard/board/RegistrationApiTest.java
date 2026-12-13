@@ -9,7 +9,7 @@ import java.net.http.HttpResponse;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Public registration: a new user gets an own FREE workspace as owner, and nothing of anyone else's. */
+/** Vieša registracija: naujas naudotojas gauna savo FREE darbo erdvę kaip savininkas ir nieko iš kitų. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
 class RegistrationApiTest {
@@ -17,7 +17,7 @@ class RegistrationApiTest {
     @LocalServerPort
     int port;
 
-    /** Like the browser: open /register first (it issues the XSRF-TOKEN cookie), then POST with the token. */
+    /** Kaip naršyklė: pirma atidaro /register (tai išduoda XSRF-TOKEN slapuką), tada siunčia POST su žetonu. */
     private HttpResponse<String> register(String username, String password) throws Exception {
         TestSession anonymous = TestSession.anonymous(port);
         anonymous.send("GET", "/register", null);
@@ -45,7 +45,7 @@ class RegistrationApiTest {
         assertThat(register("erik", "short").statusCode()).isEqualTo(400);
         assertThat(register("a b", "long-enough-password").statusCode()).isEqualTo(400);
         assertThat(register("erik", "x".repeat(73)).statusCode()).isEqualTo(400);
-        // no page visited, so no CSRF token: another site cannot create accounts in a visitor's name
+        // joks puslapis neatidarytas, todėl nėra CSRF žetono: kita svetainė negali kurti paskyrų lankytojo vardu
         assertThat(TestSession.anonymous(port).send("POST", "/api/register",
                 "{\"username\":\"erik\",\"password\":\"long-enough-password\"}").statusCode()).isEqualTo(403);
     }

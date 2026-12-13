@@ -12,8 +12,8 @@ import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** A guest is removed once their session is gone; a guest with a live session, or a fresh one, stays. */
-@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT) // same context as the API tests
+/** Svečias ištrinamas, kai jo sesijos nebėra; svečias su gyva sesija arba ką tik sukurtas lieka. */
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT) // tas pats kontekstas kaip API testuose
 @ActiveProfiles("test")
 class GuestCleanupTest {
 
@@ -61,7 +61,7 @@ class GuestCleanupTest {
         return guest;
     }
 
-    /** What Spring Session JDBC stores for a logged-in user (only the columns the cleanup looks at matter). */
+    /** Ką Spring Session JDBC saugo prisijungusiam naudotojui (svarbūs tik stulpeliai, į kuriuos žiūri valymas). */
     private void liveSessionOf(String username) {
         long now = System.currentTimeMillis();
         String id = UUID.randomUUID().toString();

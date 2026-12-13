@@ -8,6 +8,6 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
 
     Optional<AppUser> findByUsername(String username);
 
-    /** "Alice" and "alice" would look like the same person on a board, so names are unique ignoring case. */
+    /** „Alice“ ir „alice“ lentoje atrodytų kaip tas pats žmogus, todėl vardai unikalūs nepaisant raidžių dydžio. */
     boolean existsByUsernameIgnoreCase(String username);
 }

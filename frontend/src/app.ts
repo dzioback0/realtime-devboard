@@ -1,4 +1,4 @@
-// Realtime DevBoard web client. All user content is rendered with textContent / value (never innerHTML).
+// Realtime DevBoard web klientas. Visas naudotojų turinys rodomas per textContent / value (niekada per innerHTML).
 
 type ElementType = 'TEXT' | 'SHAPE' | 'CODE' | 'ARROW';
 
@@ -25,16 +25,16 @@ interface BoardElement {
     startId: number | null;
     endId: number | null;
     lastRun: ExecutionResult | null;
-    /** Layer, higher on top; the server picks it (see bringToFront). */
+    /** elementams iškelti į priekį (bringToFront). */
     z: number;
-    /** CODE only. */
+    /** tik kodui. */
     language: CodeLanguage | null;
 }
 
-/** The caller's role in a workspace; the server decides what each role may do (403 otherwise). */
+/** Kviečiančiojo rolė darbo erdvėje; ką kiekviena rolė gali daryti, sprendžia serveris (kitaip 403). */
 type Role = 'OWNER' | 'GUEST';
 const ROLE_LABEL: Record<Role, string> = {OWNER: 'Savininkas', GUEST: 'Svečias'};
-/** The workspace's plan: its run limits (FREE 5 s / 1 at a time, PRO 7 s / 2) are enforced by the server. */
+/** Darbo erdvės planas: jo vykdymo ribas (devboard.plans.* application.properties) užtikrina serveris. */
 type Plan = 'FREE' | 'PRO';
 
 interface BoardView {
@@ -44,11 +44,11 @@ interface BoardView {
     workspaceName: string;
     role: Role;
     plan: Plan;
-    /** Only the owner gets it; null for everyone else. */
+    /** Gauna tik savininkas; visiems kitiems null. */
     inviteCode: string | null;
-    /** Guests see only boards shared with them; new boards are hidden. */
+    /** Svečiai mato tik su jais pasidalytas lentas; naujos lentos paslėptos. */
     guestVisible: boolean;
-    /** Workspace setting (owner): guests may run code too. */
+    /** Darbo erdvės nustatymas (savininko): svečiai irgi gali vykdyti kodą. */
     guestsMayRun: boolean;
     elements: BoardElement[];
 }
@@ -79,9 +79,9 @@ let socket: WebSocket | null = null;
 const elements = new Map<number, BoardElement>();
 const nodes = new Map<number, HTMLElement>();
 const pendingSaves = new Map<number, number>();
-const running = new Set<number>(); // code blocks this client is running right now
-const dragging = new Set<number>(); // elements this client is moving or resizing right now
-/** Arrows are always drawn above boxes, so a connector never disappears under a code block. */
+const running = new Set<number>(); // kodo blokai, kuriuos šis klientas vykdo dabar
+const dragging = new Set<number>(); // elementai, kuriuos šis klientas dabar tempia arba keičia jų dydį
+/** Rodyklės visada piešiamos virš blokų, kad jungtis niekada nepradingtų po kodo bloku. */
 const ARROW_LAYERS = 1_000_000_000;
 
 function csrfToken(): string {
@@ -103,14 +103,14 @@ async function api<T>(method: string, path: string, body?: unknown): Promise<T> 
         try {
             reason = (await response.json()).message ?? '';
         } catch {
-            // not our JSON error body (e.g. Spring Security's 403): the status alone decides the text
+            // ne mūsų JSON klaidos atsakymas (pvz. Spring Security 403): tekstą lemia tik būsenos kodas
         }
         throw new ApiError(response.status, reason, path);
     }
     return (response.status === 204 ? undefined : await response.json()) as T;
 }
 
-/** A refused request: the HTTP status and the server's reason (see ApiErrors.java). */
+/** Atmesta užklausa: HTTP būsena ir serverio priežastis (ApiErrors.java). */
 class ApiError extends Error {
     constructor(readonly status: number, readonly reason: string, readonly path: string) {
         super(`${status} ${reason}`);
@@ -125,9 +125,9 @@ function programs(n: number): string {
     return `${n} programų`;
 }
 
-/** What the person sees: plain Lithuanian, what happened and what to do (not a status code or JSON). */
+/** Klaidos lietuviškai. */
 function humanError(e: unknown): string {
-    if (typeof e === 'string') return e; // already written for people
+    if (typeof e === 'string') return e; // jau parašyta žmonėms
     if (!(e instanceof ApiError)) return 'Nepavyko susisiekti su serveriu. Patikrink ryšį ir pabandyk dar kartą.';
     const {status, reason, path} = e;
     const plan = reason.match(/plan allows (\d+)/);
@@ -149,24 +149,24 @@ function humanError(e: unknown): string {
 let errorTimer: number | undefined;
 
 function showError(e: unknown) {
-    console.error(e); // the technical details stay available for debugging
+    console.error(e); // techninės detalės lieka konsolėje derinimui
     errorEl.textContent = humanError(e);
     window.clearTimeout(errorTimer);
     errorTimer = window.setTimeout(() => errorEl.textContent = '', 10_000);
 }
 
-// ---------- syntax colours for code blocks ----------
-// A transparent <textarea> (where you type) lies exactly over a <pre> with the same text in coloured <span>s.
-// Own tiny tokenizer instead of a library: no bundler or CDN needed, and every token is plain textContent (no HTML).
+// ---------- sintaksės spalvos kodo blokams ----------
+// Permatomas <textarea> (kur rašai) guli tiksliai ant <pre> su tuo pačiu tekstu spalvotuose <span>.
+// Savas mažas tokenizatorius vietoj bibliotekos: nereikia bundlerio ar CDN, ir kiekvienas tokenas yra paprastas textContent (be HTML).
 
-/** Same names as the server's Language enum. */
+/** Tie patys vardai kaip serverio Language enum. */
 type CodeLanguage = 'JAVA' | 'PYTHON';
 
 const NUMBER = String.raw`(\b0[xX][0-9a-fA-F_]+\b|\b\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?[fFdDlLjJ]?\b)`;
 const WORD = String.raw`([A-Za-z_$][\w$]*)`;
 const words = (list: string) => new Set(list.split(' '));
 
-/** Per language: one regex with one group per token kind (comment, string, meta, number, word). */
+/** Kiekvienai kalbai: vienas regex su po grupę kiekvienai tokeno rūšiai (komentaras, eilutė, meta, skaičius, žodis). */
 const SYNTAX: Record<CodeLanguage, {keywords: Set<string>, literals: Set<string>, token: RegExp}> = {
     JAVA: {
         keywords: words('abstract assert boolean break byte case catch char class const continue default do double else '
@@ -175,9 +175,9 @@ const SYNTAX: Record<CodeLanguage, {keywords: Set<string>, literals: Set<string>
             + 'transient try void volatile while var record yield sealed permits'),
         literals: words('true false null'),
         token: new RegExp([
-            String.raw`(\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|(?![\s\S])))`,  // comment (an unclosed one runs to the end)
-            String.raw`("(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?)`,       // string or char
-            String.raw`(@[A-Za-z_]\w*)`,                                // annotation
+            String.raw`(\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|(?![\s\S])))`,  // komentaras (neuždarytas tęsiasi iki galo)
+            String.raw`("(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?)`,       // eilutė arba simbolis
+            String.raw`(@[A-Za-z_]\w*)`,                                // anotacija
             NUMBER, WORD,
         ].join('|'), 'gm'),
     },
@@ -186,11 +186,11 @@ const SYNTAX: Record<CodeLanguage, {keywords: Set<string>, literals: Set<string>
             + 'if import in is lambda nonlocal not or pass raise return try while with yield match case'),
         literals: words('True False None'),
         token: new RegExp([
-            String.raw`(#[^\n]*)`,                                      // comment
-            // string with an optional prefix (f"", r'', b""); triple quotes may span lines, an unclosed one runs to the end
+            String.raw`(#[^\n]*)`,                                      // komentaras
+            // eilutė su nebūtinu priešdėliu (f"", r'', b""); trigubos kabutės gali tęstis per kelias eilutes, neuždarytos tęsiasi iki galo
             String.raw`((?<!\w)[rRbBuUfF]{0,2}(?:"""[\s\S]*?(?:"""|(?![\s\S]))|'''[\s\S]*?(?:'''|(?![\s\S]))`
                 + String.raw`|"(?:[^"\\\n]|\\.)*"?|'(?:[^'\\\n]|\\.)*'?))`,
-            String.raw`(^[ \t]*@[\w.]+)`,                                // decorator
+            String.raw`(^[ \t]*@[\w.]+)`,                                // dekoratorius
             NUMBER, WORD,
         ].join('|'), 'gm'),
     },
@@ -219,11 +219,11 @@ function highlightCode(code: string, language: CodeLanguage): DocumentFragment {
         else out.append(token);
         last = m.index + token.length;
     }
-    out.append(code.slice(last) + '\n'); // a trailing newline keeps the last line as tall as in the textarea
+    out.append(code.slice(last) + '\n'); // naujos eilutės simbolis gale, kad paskutinė eilutė būtų tokio pat aukščio kaip textarea
     return out;
 }
 
-/** Repaints the coloured copy under a code block's textarea. */
+/** Perpiešia spalvotą kopiją po kodo bloko textarea. */
 function paintCode(node: HTMLElement) {
     const text = node.querySelector<HTMLTextAreaElement>('textarea.code-input');
     const painted = node.querySelector<HTMLElement>('pre.highlight');
@@ -233,7 +233,7 @@ function paintCode(node: HTMLElement) {
     painted.scrollLeft = text.scrollLeft;
 }
 
-// ---------- rendering ----------
+// ---------- piešimas ----------
 
 function render(el: BoardElement) {
     elements.set(el.id, el);
@@ -250,7 +250,7 @@ function render(el: BoardElement) {
     }
     Object.assign(node.style, {left: `${el.x}px`, top: `${el.y}px`, width: `${el.width}px`, height: `${el.height}px`});
     const text = node.querySelector('textarea');
-    // Last write wins per element, but do not overwrite what the local user is typing right now.
+    // Paskutinis įrašas laimi elementui, bet neperrašome to, ką vietinis naudotojas rašo būtent dabar.
     if (text && document.activeElement !== text) {
         text.value = el.content ?? '';
     }
@@ -259,7 +259,7 @@ function render(el: BoardElement) {
         node.classList.toggle('CIRCLE', el.shape === 'CIRCLE');
     }
     if (el.type === 'CODE') {
-        // While running, socket echoes still carry the previous result; keep showing RUNNING instead.
+        // Kol vykdoma, socket aidai dar neša ankstesnį rezultatą; vietoj jo toliau rodome RUNNING.
         if (!running.has(el.id)) renderConsole(node, el.lastRun);
     }
     attachedArrows(el.id).forEach(a => renderArrow(nodes.get(a.id)!, a));
@@ -270,7 +270,7 @@ function createNode(el: BoardElement): HTMLElement {
     node.className = `el ${el.type}`;
     node.dataset.id = String(el.id);
     if (el.language) node.dataset.language = el.language;
-    // capture: runs before the drag handlers, for a press anywhere in the element (not on its delete button)
+    // capture: suveikia prieš tempimo apdorojimą, paspaudus bet kur elemente (ne ant jo trynimo mygtuko)
     node.addEventListener('pointerdown', e => {
         if (!(e.target as Element).closest('.delete')) bringToFront(el.id);
     }, true);
@@ -279,7 +279,7 @@ function createNode(el: BoardElement): HTMLElement {
         return createArrow(el, node);
     }
     if (el.type === 'SHAPE') {
-        // Pressing the shape drags it; double-click (or Tab focus) edits the label inside.
+        // Paspaudus figūrą, ji tempiama; dvigubas paspaudimas (arba Tab fokusas) leidžia redaguoti užrašą viduje.
         node.setAttribute('role', 'group');
         node.setAttribute('aria-label', el.shape === 'CIRCLE' ? 'Apskritimas' : 'Stačiakampis');
         const label = document.createElement('textarea');
@@ -318,7 +318,7 @@ function createNode(el: BoardElement): HTMLElement {
         editor.className = 'editor';
         const painted = document.createElement('pre');
         painted.className = 'highlight';
-        painted.setAttribute('aria-hidden', 'true'); // screen readers read the textarea, not the copy
+        painted.setAttribute('aria-hidden', 'true'); // ekrano skaitytuvai skaito textarea, ne kopiją
         editor.append(painted, text);
         node.append(bar, editor);
         text.addEventListener('input', () => paintCode(node));
@@ -353,7 +353,7 @@ function resizeHandle(id: number): HTMLElement {
 }
 
 const SVG = 'http://www.w3.org/2000/svg';
-const ARROW_PAD = 12; // room around the line for the head and the end handles
+const ARROW_PAD = 12; // vieta aplink liniją rodyklės galvai ir galų rankenėlėms
 
 function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string, string>): SVGElementTagNameMap[K] {
     const e = document.createElementNS(SVG, tag);
@@ -361,7 +361,7 @@ function svg<K extends keyof SVGElementTagNameMap>(tag: K, attrs: Record<string,
     return e;
 }
 
-/** A free arrow from (x, y) to (endX, endY): drag the line to move it, drag an end to reshape it. */
+/** Laisva rodyklė nuo (x, y) iki (endX, endY): tempk liniją, kad perkeltum, tempk galą, kad pakeistum formą. */
 function createArrow(el: BoardElement, node: HTMLElement): HTMLElement {
     node.setAttribute('role', 'img');
     node.setAttribute('aria-label', 'Rodyklė');
@@ -438,13 +438,13 @@ function renderConsole(node: HTMLElement, result: ExecutionResult | null | 'RUNN
     }
 }
 
-// ---------- arrow attachment ----------
+// ---------- rodyklių prikabinimas ----------
 
 type Point = { x: number; y: number };
 
 function anchorOf(id: number | null): BoardElement | undefined {
     const target = id == null ? undefined : elements.get(id);
-    return target && target.type !== 'ARROW' ? target : undefined; // deleted target = free end
+    return target && target.type !== 'ARROW' ? target : undefined; // ištrintas elementas = laisvas galas
 }
 
 function attachedArrows(id: number): BoardElement[] {
@@ -453,7 +453,7 @@ function attachedArrows(id: number): BoardElement[] {
 
 const centerOf = (e: BoardElement): Point => ({x: e.x + e.width / 2, y: e.y + e.height / 2});
 
-/** Where the line from e's center towards `toward` crosses e's outline (ellipse for circles, else rectangle). */
+/** Kur linija iš e centro link `toward` kerta e kraštą (apskritimui elipsė, kitaip stačiakampis). */
 function borderPoint(e: BoardElement, toward: Point): Point {
     const c = centerOf(e), dx = toward.x - c.x, dy = toward.y - c.y;
     if (dx === 0 && dy === 0) return c;
@@ -464,7 +464,7 @@ function borderPoint(e: BoardElement, toward: Point): Point {
     return {x: c.x + dx * t, y: c.y + dy * t};
 }
 
-/** Attached ends follow their element; free ends use the stored coordinates. */
+/** Prikabinti galai seka savo elementą; laisvi galai naudoja išsaugotas koordinates. */
 function arrowPoints(el: BoardElement) {
     const a = anchorOf(el.startId), b = anchorOf(el.endId);
     const p1 = a ? centerOf(a) : {x: el.x, y: el.y};
@@ -473,7 +473,7 @@ function arrowPoints(el: BoardElement) {
     return {x1: s.x, y1: s.y, x2: t.x, y2: t.y};
 }
 
-/** Store the currently drawn end points, so a free (or later detached) end stays where it is seen. */
+/** Išsaugo dabar nupieštus galų taškus, kad laisvas (ar vėliau atkabintas) galas liktų ten, kur matomas. */
 function freezeArrow(el: BoardElement) {
     const p = arrowPoints(el);
     el.x = clamp(p.x1, 0, 10_000);
@@ -482,7 +482,7 @@ function freezeArrow(el: BoardElement) {
     el.endY = clamp(p.y2, 0, 10_000);
 }
 
-/** The non-arrow element under the pointer, if any (the dragged handle itself is skipped). */
+/** Ne rodyklės elementas po pele, jei toks yra (pati tempiama rankenėlė praleidžiama). */
 function dropTargetAt(e: PointerEvent, arrowId: number): BoardElement | undefined {
     for (const hit of document.elementsFromPoint(e.clientX, e.clientY)) {
         const node = hit.closest<HTMLElement>('.el:not(.ARROW)');
@@ -497,20 +497,20 @@ function highlightDropTarget(target: BoardElement | undefined) {
     if (target) nodes.get(target.id)?.classList.add('drop-target');
 }
 
-// ---------- editing ----------
+// ---------- redagavimas ----------
 
-// Same bounds as the server-side validation (BoardController.ElementRequest).
+// Tos pačios ribos kaip serverio validacijoje (BoardController.ElementRequest).
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(v)));
 
 function enableDrag(target: HTMLElement | SVGElement, id: number, mode: 'move' | 'resize' | 'start' | 'end') {
-    const handle = target as HTMLElement; // SVG elements have the same pointer-event API; TS cannot merge the union overloads
+    const handle = target as HTMLElement; // SVG elementai turi tą pačią pointer įvykių API; TS negali sujungti union perkrovų
     handle.addEventListener('pointerdown', down => {
         const target = down.target as Element;
         if (target.closest('button, textarea.editing') || (mode === 'move' && target.closest('.resize'))) return;
         const el = elements.get(id)!;
         const isEnd = mode === 'start' || mode === 'end';
         if (el.type === 'ARROW') {
-            // Dragged ends are detached; they re-attach on release over an element.
+            // Tempiami galai atkabinami; atleidus virš elemento, jie vėl prisikabina.
             freezeArrow(el);
             if (mode !== 'end') el.startId = null;
             if (mode !== 'start') el.endId = null;
@@ -549,7 +549,7 @@ function enableDrag(target: HTMLElement | SVGElement, id: number, mode: 'move' |
                 render(el);
             }
             save(id).catch(showError);
-            // keep attached arrows' stored points current (used if their target is deleted later)
+            // prikabintų rodyklių išsaugotus taškus laikome aktualius (naudojami, jei jų elementas vėliau ištrinamas)
             attachedArrows(id).forEach(a => {
                 freezeArrow(a);
                 save(a.id).catch(showError);
@@ -560,14 +560,14 @@ function enableDrag(target: HTMLElement | SVGElement, id: number, mode: 'move' |
     });
 }
 
-/** The local user is typing in this element's text, code or label right now. */
+/** Vietinis naudotojas dabar rašo šio elemento tekstą, kodą ar užrašą. */
 function isTyping(id: number): boolean {
     const active = document.activeElement;
     return active instanceof HTMLTextAreaElement && !!nodes.get(id)?.contains(active);
 }
 
-/** Any press on an element (title, code, console, resize corner) brings it to the front, unless it already is
- * alone on top. Local first so it feels instant; the server's number then arrives for everyone. */
+/** Bet koks paspaudimas ant elemento (antraštės, kodo, konsolės, dydžio kampo) iškelia jį į priekį, nebent jis jau
+ * vienas viršuje. Pirma vietoje, kad atrodytų akimirksniu; tada serverio numeris ateina visiems. */
 function bringToFront(id: number) {
     const el = elements.get(id);
     if (!current || !el) return;
@@ -625,7 +625,7 @@ function drop(id: number) {
     nodes.get(id)?.remove();
     nodes.delete(id);
     elements.delete(id);
-    arrows.forEach(a => renderArrow(nodes.get(a.id)!, a)); // now free at their last saved points
+    arrows.forEach(a => renderArrow(nodes.get(a.id)!, a)); // dabar laisvi savo paskutiniuose išsaugotuose taškuose
 }
 
 async function run(id: number) {
@@ -636,7 +636,7 @@ async function run(id: number) {
     running.add(id);
     renderConsole(node, 'RUNNING');
     try {
-        await save(id); // the server runs the saved code
+        await save(id); // serveris vykdo išsaugotą kodą
         const result = await api<ExecutionResult>('POST', `/api/boards/${current.id}/elements/${id}/run`);
         elements.get(id)!.lastRun = result;
         renderConsole(node, result);
@@ -649,14 +649,14 @@ async function run(id: number) {
     }
 }
 
-// ---------- boards and realtime ----------
+// ---------- lentos ir realus laikas ----------
 
 async function openBoard(boardId: number) {
     socket?.close();
     socket = null;
     const board = await api<BoardView>('GET', `/api/boards/${boardId}`);
     current = board;
-    // Only hides what the role cannot do; the server enforces it anyway
+    // Tik paslepia tai, ko rolė negali daryti; serveris tai vis tiek užtikrina
     document.body.dataset.role = board.role;
     document.body.dataset.guestsRun = String(board.guestsMayRun);
     $<HTMLElement>('guest-visible-box').hidden = board.role === 'GUEST';
@@ -688,12 +688,12 @@ function connect(boardId: number) {
         if (event.type === 'upsert') {
             const local = elements.get(event.element.id);
             if (local && dragging.has(local.id)) {
-                // Our own echo of an earlier save (or the bring-to-front) must not pull the element back to an
-                // old position while it is being dragged: take only the layer; the drop saves the position.
+                // Mūsų pačių ankstesnio išsaugojimo (ar iškėlimo į priekį) aidas neturi grąžinti elemento į seną
+                // vietą, kol jis tempiamas: imame tik sluoksnį; vietą išsaugos paleidimas.
                 local.z = event.element.z;
                 render(local);
             } else {
-                // An older echo must not drop what is typed here but not yet saved (the save sends the map's copy).
+                // Senesnis aidas neturi ištrinti to, kas čia parašyta, bet dar neišsaugota (išsaugojimas siunčia map'o kopiją).
                 if (local && (pendingSaves.has(local.id) || isTyping(local.id))) event.element.content = local.content;
                 render(event.element);
             }
@@ -702,13 +702,13 @@ function connect(boardId: number) {
     };
     ws.onclose = event => {
         live.classList.remove('on');
-        if (event.code === 4403 && socket === ws) { // the owner hid this board from guests
+        if (event.code === 4403 && socket === ws) { // savininkas paslėpė šią lentą nuo svečių
             socket = null;
             showError('Ši lenta nebebendrinama su svečiais');
             loadBoards().catch(showError);
             return;
         }
-        // reconnect and resync if this is still the open board
+        // prisijungiame iš naujo ir sinchronizuojame, jei tai vis dar atidaryta lenta
         if (socket === ws) setTimeout(() => socket === ws && openBoard(boardId).catch(showError), 2000);
     };
 }
@@ -727,7 +727,7 @@ async function loadBoards(selectId?: number) {
     }
     const fromHash = Number(new URLSearchParams(location.hash.slice(1)).get('board'));
     const listed = (id: number) => [...select.options].some(o => Number(o.value) === id);
-    // a board from the address that is not in the list (hidden from guests, deleted) falls back to the first one
+    // lenta iš adreso, kurios nėra sąraše (paslėpta nuo svečių, ištrinta), pakeičiama pirmąja
     const target = selectId ?? (listed(fromHash) ? fromHash : Number(select.options[0]?.value));
     if (target) {
         await openBoard(target);
@@ -756,7 +756,7 @@ async function newBoard() {
     await loadBoards(board.id);
 }
 
-// ---------- guests: invite code and join requests (owner only) ----------
+// ---------- svečiai: kvietimo kodas ir prisijungimo užklausos (tik savininkui) ----------
 
 let requestsTimer: number | undefined;
 let seenRequests = new Set<number>();
@@ -773,7 +773,7 @@ function showOwnerTools(board: BoardView) {
     $<HTMLElement>('invite-code').textContent = board.inviteCode;
     seenRequests = new Set();
     refreshRequests().catch(showError);
-    // polling, not WebSocket: simple, and a few seconds of delay do not matter here
+    // periodinis tikrinimas, ne WebSocket: paprasta, o kelių sekundžių vėlavimas čia nesvarbus
     requestsTimer = window.setInterval(() => refreshRequests().catch(() => undefined), 5000);
 }
 
@@ -787,7 +787,7 @@ async function refreshRequests() {
         const row = document.createElement('div');
         row.className = 'request';
         const text = document.createElement('span');
-        // textContent, never innerHTML: the name was typed by an anonymous visitor
+        // textContent, niekada innerHTML: vardą įvedė anoniminis lankytojas
         text.textContent = `Svečias ${r.name} nori prisijungti prie ${current!.workspaceName}`;
         row.append(text,
             button('Priimti', 'accept', () => decide(r.id, 'approve').catch(showError)),
@@ -799,7 +799,7 @@ async function refreshRequests() {
         empty.textContent = 'Laukiančių užklausų nėra';
         panel.append(empty);
     }
-    // a new request opens the panel by itself
+    // nauja užklausa pati atidaro skydelį
     if (waiting.some(r => !seenRequests.has(r.id))) panel.hidden = false;
     seenRequests = new Set(waiting.map(r => r.id));
 }
@@ -812,7 +812,7 @@ async function decide(id: number, action: 'approve' | 'decline') {
 async function copyInviteLink() {
     if (!current?.inviteCode) return;
     const link = `${location.origin}/join?code=${encodeURIComponent(current.inviteCode)}&board=${current.id}`;
-    // http on a LAN address is not a "secure context", so the clipboard API is missing there
+    // http per LAN adresą nėra „saugus kontekstas“, todėl ten nėra clipboard API
     if (navigator.clipboard && window.isSecureContext) {
         await navigator.clipboard.writeText(link);
         $<HTMLButtonElement>('invite-copy').textContent = 'Nukopijuota ✓';
@@ -829,7 +829,7 @@ async function newInviteCode() {
     $<HTMLElement>('invite-code').textContent = inviteCode;
 }
 
-/** Owner only (the server answers 403 to anyone else); applies from the next Run. */
+/** Tik savininkui (kitiems serveris atsako 403); galioja nuo kito Run. */
 async function setGuestVisible(visible: boolean) {
     if (!current) return;
     await api('PUT', `/api/boards/${current.id}/guest-visible`, {visible});
@@ -843,7 +843,7 @@ async function setGuestsMayRun(allowed: boolean) {
     document.body.dataset.guestsRun = String(allowed);
 }
 
-/** Sends a switch's new state; if the server refuses, the switch goes back. */
+/** Išsiunčia naują jungiklio būseną; jei serveris atmeta, jungiklis grįžta atgal. */
 function bindSwitch(id: string, send: (on: boolean) => Promise<void>) {
     const box = $<HTMLInputElement>(id);
     box.addEventListener('change', () => send(box.checked).catch(e => {
@@ -859,7 +859,7 @@ async function switchPlan() {
     await openBoard(current.id);
 }
 
-/** Spring Security logs out only on POST with the CSRF token (a GET link would be a cross-site logout risk). */
+/** Spring Security atjungia tik per POST su CSRF žetonu (GET nuoroda būtų cross-site atjungimo rizika). */
 async function logout() {
     await fetch('/logout', {method: 'POST', headers: {'X-XSRF-TOKEN': csrfToken()}});
     location.href = '/login?logout';

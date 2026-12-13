@@ -10,8 +10,8 @@ import jakarta.persistence.Id;
 import org.hibernate.annotations.ColumnDefault;
 
 /**
- * The tenant. Access to everything below it (boards, elements, runs) is decided by {@link Membership}:
- * whether you are a member, and with which {@link WorkspaceRole}. The {@link Plan} sets the workspace's own limits.
+ * Tenant'as. Prieigą prie visko, kas po juo (lentos, elementai, paleidimai), lemia {@link Membership}:
+ * ar esi narys ir su kokia {@link WorkspaceRole}. {@link Plan} nustato darbo erdvės ribas.
  */
 @Entity
 public class Workspace {
@@ -28,11 +28,11 @@ public class Workspace {
     @ColumnDefault("'FREE'")
     private Plan plan = Plan.FREE;
 
-    /** Shared by the owner so a guest can ask to join (see JoinRequest). Random, so it cannot be guessed. */
+    /** Savininkas jį dalija, kad svečias galėtų paprašyti prisijungti (žr. JoinRequest). Atsitiktinis, todėl neatspėjamas. */
     @Column(unique = true, length = 16)
     private String inviteCode = Secrets.inviteCode();
 
-    /** Per-tenant setting: the owner may let guests run code (on the workspace's plan limits). */
+    /** Darbo erdvės nustatymas: savininkas gali leisti svečiams vykdyti kodą (pagal darbo erdvės plano ribas). */
     @Column(nullable = false)
     @ColumnDefault("false")
     private boolean guestsMayRun;
@@ -65,7 +65,7 @@ public class Workspace {
         return inviteCode;
     }
 
-    /** The old code stops working at once (e.g. it was shared with the wrong people). */
+    /** Senas kodas iškart nustoja veikti (pvz. jei jis buvo pasidalytas ne su tais žmonėmis). */
     public void regenerateInviteCode() {
         this.inviteCode = Secrets.inviteCode();
     }
@@ -78,13 +78,13 @@ public class Workspace {
         this.guestsMayRun = allowed;
     }
 
-    /** The role's permissions plus what this workspace's settings add (today: guests may run code). */
+    /** Rolės teisės ir tai, ką prideda šios darbo erdvės nustatymai (šiuo metu: svečiai gali vykdyti kodą). */
     public boolean allows(WorkspaceRole role, Permission permission) {
         return role.allows(permission)
                 || (role == WorkspaceRole.GUEST && permission == Permission.RUN && guestsMayRun);
     }
 
-    /** Demo plan switch: there is no payment integration, the owner simply picks the plan. */
+    /** Demo plano jungiklis: mokėjimų integracijos nėra, savininkas tiesiog pasirenka planą. */
     public void changePlan(Plan plan) {
         this.plan = plan;
     }

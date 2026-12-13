@@ -4,7 +4,7 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 
 import java.time.Duration;
 
-/** Sandbox limits; defaults live in application.properties (devboard.execution.*). */
+/** Sandbox ribos; numatytosios reikšmės yra application.properties (devboard.execution.*). */
 @ConfigurationProperties("devboard.execution")
 public record ExecutionProperties(
         String image,

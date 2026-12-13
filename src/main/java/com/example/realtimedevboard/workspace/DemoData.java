@@ -15,9 +15,9 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Seeds two workspaces (an owner each, and a guest in alice's) for the tenant-isolation and role demo, only into an
- * empty database (never overwrites existing data). Each password is DEMO_PASSWORD_PREFIX + username, e.g.
- * demopassalice: easy to type in a demo, and with no prefix set no demo account is created at all.
+ * Sukuria dvi darbo erdves (po savininką, o alice erdvėje dar ir svečią) tenant izoliacijos ir rolių demonstracijai,
+ * tik tuščioje duomenų bazėje (esamų duomenų niekada neperrašo). Slaptažodis yra DEMO_PASSWORD_PREFIX + vartotojo vardas,
+ * pvz. demopassalice: lengva įvesti demonstracijoje, o nenustačius priešdėlio demo paskyros visai nekuriamos.
  */
 @Component
 public class DemoData implements ApplicationRunner {
@@ -75,7 +75,7 @@ public class DemoData implements ApplicationRunner {
         Board alphaBoard = new Board(alpha, "Alpha board");
         alphaBoard.showToGuests(true);
         boards.save(alphaBoard);
-        boards.save(new Board(alpha, "Alpha internal")); // hidden from the guest carol
+        boards.save(new Board(alpha, "Alpha internal")); // paslėpta nuo svečio carol
         elements.save(new BoardElement(alphaBoard, ElementType.TEXT, 40, 40, 260, 90, "Paspausk Run ant Java bloko"));
         elements.save(new BoardElement(alphaBoard, ElementType.CODE, 40, 160, 460, 300, HELLO));
         Board betaBoard = boards.save(new Board(beta, "Beta secret board"));

@@ -14,9 +14,9 @@ import java.util.concurrent.Semaphore;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 /**
- * Entry point of the Code Execution Engine: language check, request size and concurrency limits.
- * Two concurrency limits apply: the whole server (max-concurrent) and, when a {@link TenantQuota} is given,
- * the tenant's own plan limit, so one team cannot take every slot.
+ * Code Execution Engine įėjimo taškas: kalbos patikra, užklausos dydžio ir lygiagretumo ribos.
+ * Galioja dvi lygiagretumo ribos: viso serverio (max-concurrent) ir, jei duotas {@link TenantQuota},
+ * paties tenant'o plano riba, kad viena komanda negalėtų užimti visų vietų.
  */
 @Service
 public class ExecutionService {
@@ -24,17 +24,17 @@ public class ExecutionService {
     private final Map<Language, CodeExecutor> executors = new EnumMap<>(Language.class);
     private final ExecutionProperties limits;
     private final Semaphore slots;
-    /** Per tenant; the key includes the limit, so after a plan change new runs count against a fresh semaphore. */
+    /** Kiekvienam tenant'ui atskirai; rakte yra ir riba, todėl pakeitus planą nauji paleidimai skaičiuojami naujame semafore. */
     private final Map<String, Semaphore> tenantSlots = new ConcurrentHashMap<>();
 
-    /** Spring passes every CodeExecutor bean (Java, Python, ...). */
+    /** Spring perduoda visus CodeExecutor bean'us (Java, Python, ...). */
     public ExecutionService(List<CodeExecutor> executors, ExecutionProperties limits) {
         executors.forEach(e -> this.executors.put(e.language(), e));
         this.limits = limits;
         this.slots = new Semaphore(limits.maxConcurrent());
     }
 
-    /** Without a tenant quota: only the server-wide limits apply. */
+    /** Be tenant'o kvotos: galioja tik viso serverio ribos. */
     public ExecutionResult execute(String language, String code) {
         return execute(language, code, null);
     }
@@ -73,7 +73,7 @@ public class ExecutionService {
         }
     }
 
-    /** A plan can only make the run time shorter than the sandbox limit, never longer. */
+    /** Planas gali vykdymo laiką tik sutrumpinti (palyginti su sandbox riba), bet niekada nepailgina. */
     Duration runTimeout(TenantQuota quota) {
         if (quota == null || quota.runTimeout().compareTo(limits.runTimeout()) > 0) {
             return limits.runTimeout();

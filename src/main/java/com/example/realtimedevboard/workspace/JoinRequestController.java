@@ -34,9 +34,9 @@ import java.util.Map;
 import java.util.regex.Pattern;
 
 /**
- * Guest join requests. The guest side needs no account (permitted in SecurityConfig, still CSRF-protected);
- * it proves ownership of a request with the X-Join-Token header. The owner side requires MANAGE_WORKSPACE.
- * Status is polled (guest every 2 s, owner every 5 s): simple, and works with several app instances.
+ * Svečių prisijungimo užklausos. Svečio pusei paskyros nereikia (leidžiama SecurityConfig, bet CSRF apsauga lieka);
+ * užklausos savininkas įrodomas X-Join-Token antrašte. Savininko pusei reikia MANAGE_WORKSPACE.
+ * Būsena tikrinama periodiškai (svečias kas 2 s, savininkas kas 5 s): paprasta ir veikia su keliomis aplikacijos instancijomis.
  */
 @RestController
 class JoinRequestController {
@@ -79,7 +79,7 @@ class JoinRequestController {
     record Waiting(Long id, String name, Instant createdAt) {
     }
 
-    // ---------- guest side (no account) ----------
+    // ---------- svečio pusė (be paskyros) ----------
 
     @PostMapping("/api/join-requests")
     @ResponseStatus(HttpStatus.CREATED)
@@ -89,7 +89,7 @@ class JoinRequestController {
         if (!GUEST_NAME.matcher(name).matches()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Use 2-32 letters, digits or spaces");
         }
-        // The code is a random secret, so saying "no such code" does not let anyone list workspaces
+        // Kodas yra atsitiktinė paslaptis, todėl atsakymas „tokio kodo nėra“ neleidžia niekam išvardyti darbo erdvių
         Workspace workspace = workspaces.findByInviteCode(Secrets.normalizeCode(body.code()))
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Unknown invite code"));
         if (users.existsByUsernameIgnoreCase(name)) {
@@ -126,8 +126,8 @@ class JoinRequestController {
     }
 
     /**
-     * An approved guest becomes logged in as their guest account: the same thing a successful form login does,
-     * done by hand. The session id changes (no session fixation), and a request can be claimed once only.
+     * Priimtas svečias prisijungia savo svečio paskyra: tas pats, ką daro sėkmingas prisijungimas per formą,
+     * tik padaryta rankomis. Sesijos id pasikeičia (apsauga nuo session fixation), o užklausą atsiimti galima tik kartą.
      */
     @PostMapping("/api/join-requests/{id}/claim")
     @Transactional
@@ -153,7 +153,7 @@ class JoinRequestController {
         return boardId == null ? Map.of() : Map.of("boardId", boardId);
     }
 
-    /** Wrong id or wrong token: the same 404, so nobody can probe other people's requests. */
+    /** Neteisingas id ar žetonas: tas pats 404, kad niekas negalėtų tikrinti kitų žmonių užklausų. */
     private static JoinRequest guestsOwn(JoinRequest request, String token) {
         if (request == null || !request.ownedBy(token)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
@@ -161,7 +161,7 @@ class JoinRequestController {
         return request;
     }
 
-    // ---------- owner side ----------
+    // ---------- savininko pusė ----------
 
     @GetMapping("/api/workspaces/{workspaceId}/join-requests")
     @Transactional(readOnly = true)
@@ -196,7 +196,7 @@ class JoinRequestController {
         return Map.of("inviteCode", workspace.getInviteCode());
     }
 
-    /** Locked, still PENDING, and the caller owns its workspace (a stranger gets 404, a member 403). */
+    /** Užrakinta, vis dar PENDING, ir kviečiantysis yra jos darbo erdvės savininkas (svetimas gauna 404, narys 403). */
     private JoinRequest decidable(Long id, Principal user) {
         JoinRequest request = requests.findForUpdate(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
         requireOwner(request.getWorkspace().getId(), user);
@@ -215,7 +215,7 @@ class JoinRequestController {
         return membership;
     }
 
-    /** "Tom (guest)", or "Tom (guest 2)" if that is taken. Registered names cannot contain spaces, so no clash. */
+    /** „Tom (guest)“ arba „Tom (guest 2)“, jei toks jau užimtas. Registruoti vardai negali turėti tarpų, todėl sutapimo nebus. */
     private String guestUsername(String name) {
         String base = name + " (guest";
         String candidate = base + ")";

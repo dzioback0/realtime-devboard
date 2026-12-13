@@ -5,7 +5,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Python-specific decisions without Docker; the shared limits are tested in DockerJavaExecutorTest. */
+/** Python sprendimai be Docker; bendros ribos tikrinamos DockerJavaExecutorTest. */
 class DockerPythonExecutorTest {
 
     private final DockerPythonExecutor executor = new DockerPythonExecutor(DockerJavaExecutorTest.LIMITS, "python:3.13-slim");

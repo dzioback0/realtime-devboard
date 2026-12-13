@@ -1,6 +1,6 @@
 package com.example.realtimedevboard.workspace;
 
-/** A workspace's plan (per-tenant configuration). Its limits are in application.properties, devboard.plans.*. */
+/** Darbo erdvės planas (per-tenant konfigūracija). Jo ribos yra application.properties, devboard.plans.*. */
 public enum Plan {
     FREE,
     PRO

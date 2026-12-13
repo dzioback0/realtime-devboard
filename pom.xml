@@ -6,7 +6,7 @@
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
         <version>4.1.2</version>
-        <relativePath/> <!-- lookup parent from repository -->
+        <relativePath/> <!-- parent ieškomas repozitorijoje -->
     </parent>
     <groupId>com.example</groupId>
     <artifactId>realtime-devboard</artifactId>
@@ -50,7 +50,7 @@
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-websocket</artifactId>
         </dependency>
-        <!-- HTTP sessions in the database instead of the app's memory (stateless app instances) -->
+        <!-- HTTP sesijos duomenų bazėje, o ne aplikacijos atmintyje (aplikacijos instancijos be būsenos) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-session-jdbc</artifactId>
@@ -99,7 +99,7 @@
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
             </plugin>
-            <!-- *IT tests need Docker (and a browser for E2E); they run with `mvnw verify` -->
+            <!-- *IT testams reikia Docker (o E2E dar ir naršyklės); jie paleidžiami su `mvnw verify` -->
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-failsafe-plugin</artifactId>

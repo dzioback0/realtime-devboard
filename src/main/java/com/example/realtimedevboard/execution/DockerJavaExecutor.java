@@ -4,7 +4,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
-/** Java: javac, then java with a heap limit below the container's memory limit (see README). */
+/** Java: javac, tada java su heap riba, mažesne už konteinerio atminties ribą (žr. README). */
 @Component
 public class DockerJavaExecutor extends DockerSandboxExecutor {
 

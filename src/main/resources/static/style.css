@@ -8,7 +8,7 @@ button:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2p
 #live { color: #9ca3af; }
 #live.on { color: #16a34a; }
 #error { color: #b91c1c; }
-#board { position: relative; isolation: isolate; /* element layers stay below the header and panels */ width: 100%; min-height: calc(100vh - 100px); overflow: auto;
+#board { position: relative; isolation: isolate; /* elementų sluoksniai lieka po antrašte ir skydeliais */ width: 100%; min-height: calc(100vh - 100px); overflow: auto;
     background-image: radial-gradient(#cfd4db 1px, transparent 1px); background-size: 20px 20px; }
 
 .el { position: absolute; display: flex; flex-direction: column; background: #fff; border: 1px solid #b8bec7;
@@ -23,7 +23,7 @@ button:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2p
 .bar .title { flex: 1; font-size: 12px; color: #4b5563; }
 .bar button { padding: 0 8px; }
 .el textarea { flex: 1; min-height: 0; width: 100%; border: 0; padding: 6px; resize: none; font: inherit; background: transparent; }
-/* code block: transparent textarea over a coloured copy of the same text (see paintCode in app.ts) */
+/* kodo blokas: permatomas textarea virš spalvotos to paties teksto kopijos (žr. paintCode app.ts) */
 .el.CODE .editor { position: relative; flex: 1; min-height: 0; overflow: hidden; background: #1e1e2e; }
 .el.CODE .editor textarea, .el.CODE .editor pre {
     position: absolute; inset: 0; margin: 0; padding: 6px; border: 0; box-sizing: border-box;
@@ -47,7 +47,7 @@ button:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2p
 .console pre { margin: 2px 0; white-space: pre-wrap; word-break: break-word; }
 .console .stderr { color: #fca5a5; }
 
-/* Label inside a shape: ignores the pointer (so the shape drags) until focused by double-click or Tab */
+/* Užrašas figūros viduje: nereaguoja į pelę (todėl figūra tempiama), kol nefokusuotas dvigubu paspaudimu ar Tab */
 .el.SHAPE .label { position: absolute; left: 15%; top: 15%; width: 70%; height: 70%; flex: none; padding: 0;
     text-align: center; overflow: hidden; pointer-events: none; }
 .el.SHAPE .label.editing { pointer-events: auto; cursor: text; outline: 1px dashed #d97706; }
@@ -65,7 +65,7 @@ button:focus-visible, textarea:focus-visible, select:focus-visible { outline: 2p
 .el.ARROW:hover .handle, .el.ARROW:hover .delete, .el.ARROW .delete:focus-visible { opacity: 1; }
 .el.drop-target { outline: 2px dashed #2563eb; outline-offset: 3px; }
 
-/* role badge; a guest cannot run code or create boards (the server answers 403 anyway) */
+/* rolės ženklelis; svečias negali vykdyti kodo ar kurti lentų (serveris vis tiek atsako 403) */
 .role { padding: 2px 8px; border-radius: 999px; background: #efebff; color: #472da6; font-size: 12px; font-weight: 600; }
 .role:empty { display: none; }
 body[data-role="GUEST"] #new-board, body[data-role="GUEST"][data-guests-run="false"] .el .run { display: none; }
@@ -74,7 +74,7 @@ body[data-role="GUEST"] #new-board, body[data-role="GUEST"][data-guests-run="fal
 .empty-board { padding: 40px; color: #5f6b7a; }
 .plan { padding: 2px 8px; border-radius: 999px; border: 1px solid #d9dde3; font-size: 12px; font-weight: 600; }
 .plan:empty { display: none; }
-/* owner: invite code and guest join requests */
+/* savininkas: kvietimo kodas ir svečių prisijungimo užklausos */
 .invite { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; }
 .invite[hidden] { display: none; }
 .invite code { padding: 2px 6px; border-radius: 4px; background: #f1f3f6; }

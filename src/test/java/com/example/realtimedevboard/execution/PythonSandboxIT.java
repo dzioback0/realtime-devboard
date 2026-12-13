@@ -9,7 +9,7 @@ import java.time.Duration;
 import static com.example.realtimedevboard.execution.DockerSandboxIT.docker;
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** Python in real containers with the same limits as Java (see DockerSandboxIT for the full Java set). */
+/** Python tikruose konteineriuose su tomis pačiomis ribomis kaip Java (visas Java rinkinys yra DockerSandboxIT). */
 class PythonSandboxIT {
 
     static final String IMAGE = "python:3.13-slim";
@@ -58,8 +58,8 @@ class PythonSandboxIT {
     void endlessLoopIsStoppedByTheTenantTimeout() {
         ExecutionResult r = executor.execute("print('start', flush=True)\nwhile True:\n    pass\n", Duration.ofSeconds(2));
         assertThat(r.status()).as(r.toString()).isEqualTo(ExecutionStatus.TIMEOUT);
-        assertThat(r.stdout()).contains("start"); // it really ran before it was stopped
-        assertThat(r.message()).contains("exceeded 2 s"); // the tenant's 2 s, not the sandbox's 7 s
+        assertThat(r.stdout()).contains("start"); // programa tikrai veikė, kol buvo sustabdyta
+        assertThat(r.message()).contains("exceeded 2 s"); // tenant'o 2 s, ne sandbox'o 7 s
         assertThat(r.durationMs()).isBetween(2_000L, 15_000L);
     }
 

@@ -17,7 +17,7 @@ import java.util.regex.Pattern;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
-/** A logged-in browser-like HTTP client (session cookie + CSRF header) for API tests. */
+/** Prisijungęs, naršyklę primenantis HTTP klientas (sesijos slapukas + CSRF antraštė) API testams. */
 class TestSession {
 
     final String base;
@@ -34,7 +34,7 @@ class TestSession {
         return new TestSession(port);
     }
 
-    /** A demo account (DemoData): its password is the test prefix + username. */
+    /** Demo paskyra (DemoData): jos slaptažodis yra testo priešdėlis + vartotojo vardas. */
     static TestSession demo(int port, String username) throws Exception {
         return login(port, username, BoardApiTest.password(username));
     }
@@ -54,7 +54,7 @@ class TestSession {
         if (r.statusCode() != 302 || location.contains("error")) {
             throw new IllegalStateException("Login failed for " + username + ": " + r.statusCode() + " " + location);
         }
-        s.send("GET", "/api/me", null); // makes the server issue the XSRF-TOKEN cookie for the new session
+        s.send("GET", "/api/me", null); // serveris išduoda XSRF-TOKEN slapuką naujai sesijai
         return s;
     }
 
@@ -62,7 +62,7 @@ class TestSession {
         return send(method, path, json, null, null);
     }
 
-    /** Like send, plus one extra request header (e.g. a join request's X-Join-Token). */
+    /** Kaip send, tik su viena papildoma užklausos antrašte (pvz. prisijungimo užklausos X-Join-Token). */
     HttpResponse<String> send(String method, String path, String json, String header, String value) throws Exception {
         HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(base + path)).timeout(Duration.ofSeconds(60))
                 .method(method, json == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(json));
@@ -84,13 +84,13 @@ class TestSession {
                 .map(HttpCookie::getValue).findFirst().orElse(null);
     }
 
-    /** All cookies of this client as one Cookie header (the session cookie is named SESSION with Spring Session). */
+    /** Visi šio kliento slapukai viena Cookie antrašte (su Spring Session sesijos slapukas vadinasi SESSION). */
     String cookieHeader() {
         return cookies.getCookieStore().getCookies().stream().map(c -> c.getName() + "=" + c.getValue())
                 .collect(java.util.stream.Collectors.joining("; "));
     }
 
-    /** Opens /ws/boards/{id}; received messages are queued. Fails (CompletionException) when the handshake is refused. */
+    /** Atidaro /ws/boards/{id}; gautos žinutės dedamos į eilę. Nepavyksta (CompletionException), kai handshake atmetamas. */
     Socket connect(long boardId, String origin) {
         Socket socket = new Socket();
         WebSocket.Builder builder = http.newWebSocketBuilder().header("Cookie", cookieHeader());

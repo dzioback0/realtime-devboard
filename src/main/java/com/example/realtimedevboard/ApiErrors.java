@@ -8,9 +8,9 @@ import org.springframework.web.server.ResponseStatusException;
 import java.util.Map;
 
 /**
- * Our own refusals (ResponseStatusException, e.g. "Your plan allows 2 program(s) at a time") reach the client with
- * their reason, so the page can tell the person what happened. Only these: Spring Boot's default error body keeps
- * the messages of unexpected exceptions hidden, and that stays so.
+ * Mūsų pačių atmetimai (ResponseStatusException, pvz. „Your plan allows 2 program(s) at a time“) pasiekia klientą
+ * kartu su priežastimi, kad puslapis galėtų paaiškinti žmogui, kas nutiko. Tik šie: netikėtų klaidų tekstus
+ * Spring Boot pagal nutylėjimą slepia, ir taip lieka.
  */
 @RestControllerAdvice
 class ApiErrors {

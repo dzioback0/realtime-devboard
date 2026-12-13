@@ -11,8 +11,8 @@ public interface BoardRepository extends JpaRepository<Board, Long> {
 
     List<Board> findByWorkspaceIdOrderById(Long workspaceId);
 
-    /** The only way boards are loaded for a user: the membership check (and, for a guest, the board's
-     * visibility) is part of the query, so a hidden board looks exactly like a foreign one (404). */
+    /** Vienintelis būdas naudotojui įkelti lentas: narystės patikra (o svečiui ir lentos
+     * matomumas) yra pačioje užklausoje, todėl paslėpta lenta atrodo lygiai kaip svetima (404). */
     @Query("""
             select b from Board b
             where b.id = :id and exists (

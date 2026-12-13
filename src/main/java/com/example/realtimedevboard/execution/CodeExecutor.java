@@ -3,13 +3,13 @@ package com.example.realtimedevboard.execution;
 import java.time.Duration;
 
 /**
- * Strategy: one implementation per language. ExecutionService picks it by {@link #language()};
- * adding a language means adding one class, not changing the service.
+ * Strategy: viena implementacija kiekvienai kalbai. ExecutionService ją parenka pagal {@link #language()};
+ * nauja kalba yra viena nauja klasė, servisą keisti nereikia.
  */
 public interface CodeExecutor {
 
     Language language();
 
-    /** @param runTimeout already capped by ExecutionService at the sandbox limit */
+    /** @param runTimeout ExecutionService jau apribojo iki sandbox ribos */
     ExecutionResult execute(String code, Duration runTimeout);
 }

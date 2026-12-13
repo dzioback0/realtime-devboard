@@ -19,8 +19,10 @@ import java.util.stream.Collectors;
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
- * Real isolation tests: every test starts real Docker containers with the production limits.
- * Requires a running Docker daemon; fails (does not skip) when Docker is unavailable.
+ * Tikri izoliacijos testai: kiekvienas testas paleidžia tikrus Docker konteinerius su sandbox ribomis iš
+ * DockerJavaExecutorTest.LIMITS (produkcijos reikšmės, tik vykdymo laikas fiksuotas 7 s). Kiekvienas testas yra viena
+ * lentelės „Scenarijai būsimiems testams“ eilutė iš docs/projektavimo-dokumentas.md.
+ * Reikia veikiančio Docker; be Docker testai nepraeina (o ne praleidžiami).
  */
 class DockerSandboxIT {
 
@@ -53,7 +55,6 @@ class DockerSandboxIT {
                 """.formatted(mainBody));
     }
 
-    // 1
     @Test
     void hello() {
         ExecutionResult r = executor.execute("""
@@ -68,7 +69,6 @@ class DockerSandboxIT {
         assertThat(r.exitCode()).isZero();
     }
 
-    // 2
     @Test
     void syntaxError() {
         ExecutionResult r = executor.execute("public class Main { public static void main(String[] a) { int x = } }");
@@ -76,7 +76,6 @@ class DockerSandboxIT {
         assertThat(r.stderr()).contains("Main.java:1: error");
     }
 
-    // 3
     @Test
     void runtimeException() {
         ExecutionResult r = run("System.out.println(1 / (args.length));");
@@ -85,17 +84,16 @@ class DockerSandboxIT {
         assertThat(r.exitCode()).isEqualTo(1);
     }
 
-    // 4
     @Test
     void infiniteLoopTimesOut() {
         ExecutionResult r = run("System.out.println(\"start\"); while (true) { }");
         assertThat(r.status()).isEqualTo(ExecutionStatus.TIMEOUT);
         assertThat(r.stdout()).contains("start");
-        // 7 s run limit + container start + compilation on 0.5 CPU + cleanup tolerance
+        // 7 s vykdymo riba + konteinerio paleidimas + kompiliavimas su 0,5 CPU + atsarga išvalymui
         assertThat(r.durationMs()).isBetween(7_000L, 7_000L + 15_000L);
     }
 
-    // 5a: heap accumulation stops at -Xmx (JVM-level limit)
+    // heap kaupimas sustoja ties -Xmx (JVM lygio riba)
     @Test
     void heapAccumulationIsJavaOutOfMemory() {
         ExecutionResult r = run("List<byte[]> keep = new ArrayList<>(); while (true) keep.add(new byte[1_000_000]);");
@@ -104,7 +102,7 @@ class DockerSandboxIT {
         assertThat(r.stderr()).contains("java.lang.OutOfMemoryError");
     }
 
-    // 5b: a child JVM with its own -Xmx1g bypasses our -Xmx, the container cgroup limit still kills it
+    // vaikinė JVM su savo -Xmx1g apeina mūsų -Xmx, bet konteinerio cgroup riba ją vis tiek nužudo
     @Test
     void childJvmBypassingXmxIsKilledByContainerLimit() {
         ExecutionResult r = run("""
@@ -121,7 +119,6 @@ class DockerSandboxIT {
         assertThat(r.stdout()).contains("child exit 137");
     }
 
-    // 6
     @Test
     void cpuQuotaLimitsFourBusyThreads() {
         ExecutionResult r = run("""
@@ -139,11 +136,10 @@ class DockerSandboxIT {
         assertThat(r.status()).as(r.toString()).isEqualTo(ExecutionStatus.SUCCESS);
         assertThat(r.stdout()).contains("cpu.max 50000 100000");
         double ratio = Double.parseDouble(r.stdout().replaceAll("(?s).*ratio ([0-9.]+).*", "$1"));
-        // 4 unthrottled threads would give ~4.0; quota is 0.5 CPU, tolerance for scheduler accounting
+        // 4 neribotos gijos duotų ~4,0; kvota yra 0,5 CPU, paklaida dėl planuoklio apskaitos
         assertThat(ratio).isLessThan(0.75);
     }
 
-    // 7
     @Test
     void fileSystemIsolation() throws Exception {
         Path hostSecret = Files.createTempFile("devboard-host-secret", ".txt");
@@ -167,7 +163,7 @@ class DockerSandboxIT {
             assertThat(r.stdout()).contains("work write ok temp", "denied /etc/devboard", "denied /opt/java/openjdk/evil",
                     "denied /evil", "denied big", "etc/os-release readable true", "host file not visible");
             assertThat(r.stdout()).doesNotContain("WROTE", token);
-            // Only Docker's own mounts exist: no host directory is bind-mounted into the sandbox
+            // Yra tik paties Docker prijungimai: joks host katalogas neprijungtas prie sandbox'o
             Set<String> mounts = Arrays.stream(r.stdout().split("\n")).filter(l -> l.startsWith("mount "))
                     .map(l -> l.substring(6)).collect(Collectors.toSet());
             assertThat(mounts).allSatisfy(m -> assertThat(m).matches(
@@ -177,7 +173,6 @@ class DockerSandboxIT {
         }
     }
 
-    // 8
     @Test
     void noNetworkAccessToRunningServer() throws Exception {
         try (ServerSocket server = new ServerSocket(0, 50, InetAddress.getByName("0.0.0.0"))) {
@@ -188,7 +183,7 @@ class DockerSandboxIT {
                     try (Socket ignored = server.accept()) { accepted.incrementAndGet(); } catch (IOException e) { return; }
                 }
             });
-            // control: the server really accepts connections
+            // kontrolė: serveris tikrai priima prisijungimus
             try (Socket s = new Socket("127.0.0.1", port)) {
                 assertThat(s.isConnected()).isTrue();
             }
@@ -213,7 +208,6 @@ class DockerSandboxIT {
         }
     }
 
-    // 9
     @Test
     void childProcessIsStoppedWithContainerOnTimeout() {
         ExecutionResult r = run("""
@@ -223,10 +217,9 @@ class DockerSandboxIT {
                 """);
         assertThat(r.status()).isEqualTo(ExecutionStatus.TIMEOUT);
         assertThat(r.stdout()).contains("child started");
-        // @AfterEach asserts the container (and therefore the sleep child) no longer exists
+        // @AfterEach patikrina, kad konteinerio (o kartu ir sleep vaiko) nebėra
     }
 
-    // 9b
     @Test
     void threadAndProcessCountIsBounded() {
         ExecutionResult r = run("""
@@ -243,7 +236,6 @@ class DockerSandboxIT {
         assertThat(threads).isLessThan(LIMITS.pidsLimit());
     }
 
-    // 10
     @Test
     void unlimitedOutputIsCut() {
         ExecutionResult r = run("while (true) System.out.println(\"spam spam spam spam spam spam\");");
@@ -252,7 +244,7 @@ class DockerSandboxIT {
         assertThat(r.durationMs()).isLessThan(7_000L + 15_000L);
     }
 
-    // 11 (engine level; API health during execution is checked in ExecutionApiIT)
+    // tik modulio lygis; API veikimą vykdymo metu tikrina ExecutionApiIT
     @Test
     void helloWorksAfterLimitViolations() {
         assertThat(run("while (true) { }").status()).isEqualTo(ExecutionStatus.TIMEOUT);

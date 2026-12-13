@@ -5,7 +5,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-/** The whole role table in one place: role x permission -> allowed. */
+/** Visa rolių lentelė vienoje vietoje: rolė x teisė -> leidžiama. */
 class WorkspaceRoleTest {
 
     @ParameterizedTest(name = "{0} {1} -> {2}")

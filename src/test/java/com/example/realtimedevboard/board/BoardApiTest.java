@@ -15,14 +15,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * Auth, tenant isolation (REST + WebSocket) and realtime sync against a real server with seeded demo data.
- * No Docker needed: run endpoints are only called for boards the caller must NOT access.
+ * Prisijungimas, tenant izoliacija (REST + WebSocket) ir realaus laiko sinchronizacija su tikru serveriu ir demo duomenimis.
+ * Docker nereikia: Run endpoint'ai kviečiami tik ten, kur užklausa sustoja prieš sandbox'ą (nėra prieigos, nėra teisės
+ * arba tai ne kodo blokas).
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
 class BoardApiTest {
 
-    /** Demo password (application-test.properties sets the prefix "demopass"). */
+    /** Demo slaptažodis (application-test.properties nustato priešdėlį "demopass"). */
     static String password(String username) {
         return "demopass" + username;
     }
@@ -63,8 +64,8 @@ class BoardApiTest {
         assertThatThrownBy(() -> TestSession.login(port, "alice", "wrong")).hasMessageContaining("Login failed");
     }
 
-    // Layers: a new element starts on top; bringing an older one to the front puts it above it,
-    // and everyone watching the board gets the new layer through the socket.
+    // Sluoksniai: naujas elementas atsiranda viršuje; senesnį iškėlus į priekį, jis atsiduria virš naujojo,
+    // ir visi lentos žiūrovai naują sluoksnį gauna per socket'ą.
     @Test
     void grabbedElementComesToTheFrontForEveryone() throws Exception {
         TestSession alice = TestSession.demo(port, "alice");
@@ -84,7 +85,7 @@ class BoardApiTest {
         int frontZ = Integer.parseInt(front.body().replaceAll(".*\"z\":(\\d+).*", "$1"));
         assertThat(frontZ).isGreaterThan(secondZ);
         assertThat(carolSocket.messages.poll(5, TimeUnit.SECONDS)).contains("\"z\":" + frontZ);
-        // a guest may edit, so may also bring things to the front; a stranger may not
+        // svečias gali redaguoti, todėl gali ir iškelti elementus į priekį; svetimas negali
         assertThat(TestSession.demo(port, "bob").send("POST", elementsPath + "/" + firstId + "/front", null)
                 .statusCode()).isEqualTo(404);
     }
@@ -98,17 +99,17 @@ class BoardApiTest {
         var python = alice.send("POST", elements, code + ",\"language\":\"PYTHON\"}");
         assertThat(python.statusCode()).isEqualTo(201);
         assertThat(python.body()).contains("\"language\":\"PYTHON\"");
-        // older clients send no language: a code block is Java
+        // senesni klientai kalbos nesiunčia: kodo blokas tada yra Java
         assertThat(alice.send("POST", elements, code + "}").body()).contains("\"language\":\"JAVA\"");
         assertThat(alice.send("POST", elements, code + ",\"language\":\"COBOL\"}").statusCode()).isEqualTo(400);
-        // only code blocks have a language
+        // kalbą turi tik kodo blokai
         assertThat(alice.send("POST", elements,
                 "{\"type\":\"TEXT\",\"x\":1,\"y\":1,\"width\":100,\"height\":50,\"language\":\"PYTHON\"}").body())
                 .contains("\"language\":null");
     }
 
-    // A new board is hidden from guests: for them it does not exist (404, not in the list, no socket)
-    // until the owner shares it. Hiding it again disconnects the guest's socket at once.
+    // Nauja lenta paslėpta nuo svečių: jiems jos nėra (404, nėra sąraše, nėra socket'o),
+    // kol savininkas jos nepasidalija. Paslėpus vėl, svečio socket'as iškart atjungiamas.
     @Test
     void guestSeesOnlyBoardsSharedWithGuests() throws Exception {
         TestSession alice = TestSession.demo(port, "alice");
@@ -131,8 +132,8 @@ class BoardApiTest {
         assertThat(carol.send("GET", "/api/boards/" + hidden, null).statusCode()).isEqualTo(404);
     }
 
-    // Per-tenant setting: only the owner decides whether guests may run code in the workspace.
-    // A TEXT element is "run" so the request stops at 400 after the permission check, without Docker.
+    // Darbo erdvės nustatymas: tik savininkas sprendžia, ar svečiai gali vykdyti kodą jo darbo erdvėje.
+    // Run kviečiamas TEXT elementui, todėl po teisių patikros užklausa sustoja ties 400, be Docker.
     @Test
     void ownerDecidesWhetherGuestsMayRunCode() throws Exception {
         TestSession alice = TestSession.demo(port, "alice");
@@ -147,8 +148,8 @@ class BoardApiTest {
         try {
             assertThat(alice.send("PUT", setting, "{\"allowed\":true}").statusCode()).isEqualTo(200);
             assertThat(carol.send("GET", "/api/boards/" + alphaBoard, null).body()).contains("\"guestsMayRun\":true");
-            assertThat(carol.send("POST", runText, null).statusCode()).isEqualTo(400); // past the permission check
-            // the setting adds RUN only, nothing else
+            assertThat(carol.send("POST", runText, null).statusCode()).isEqualTo(400); // praėjo teisių patikrą
+            // nustatymas prideda tik RUN, nieko daugiau
             assertThat(carol.send("POST", "/api/workspaces/" + alphaWorkspace + "/boards", "{\"name\":\"x\"}").statusCode())
                     .isEqualTo(403);
         } finally {
@@ -157,7 +158,7 @@ class BoardApiTest {
         assertThat(carol.send("POST", runText, null).statusCode()).isEqualTo(403);
     }
 
-    // Stateless app: the logged-in session is a database row (Spring Session JDBC), not memory of this JVM
+    // Aplikacija be būsenos: prisijungimo sesija yra eilutė duomenų bazėje (Spring Session JDBC), ne šios JVM atmintyje
     @Test
     void loginSessionIsStoredInTheDatabase() throws Exception {
         TestSession alice = TestSession.demo(port, "alice");
@@ -166,8 +167,8 @@ class BoardApiTest {
         assertThat(rows).isPositive();
     }
 
-    // Roles inside one workspace: a guest may look and edit but not run code or create boards;
-    // the owner may. No Docker needed: the guest's run is refused before execution.
+    // Rolės vienoje darbo erdvėje: svečias gali žiūrėti ir redaguoti, bet negali vykdyti kodo ar kurti lentų;
+    // savininkas gali. Docker nereikia: svečio Run atmetamas prieš vykdymą.
     @Test
     void roleDecidesWhatAGuestMayDo() throws Exception {
         TestSession carol = TestSession.demo(port, "carol");
@@ -183,7 +184,7 @@ class BoardApiTest {
                 .isEqualTo(201);
     }
 
-    // Per-tenant configuration: only the owner changes the workspace plan; outsiders do not even see the workspace
+    // Darbo erdvės konfigūracija: planą keičia tik savininkas; pašaliniai net nemato darbo erdvės
     @Test
     void onlyTheOwnerChangesThePlan() throws Exception {
         String plan = "/api/workspaces/" + alphaWorkspace + "/plan";
@@ -206,7 +207,7 @@ class BoardApiTest {
         assertThat(bob).contains("bob workspace").doesNotContain("alice workspace");
     }
 
-    // Scenario 12: another tenant's board cannot be read, changed or executed, even with valid ids
+    // Projektavimo dokumento scenarijus „Darbo erdvės“: kito tenant'o lentos negalima skaityti, keisti ar vykdyti, net su teisingais id
     @Test
     void otherWorkspaceIsInaccessibleViaRest() throws Exception {
         TestSession alice = TestSession.demo(port, "alice");
@@ -215,7 +216,7 @@ class BoardApiTest {
         assertThat(alice.send("GET", "/api/boards/" + betaBoard, null).statusCode()).isEqualTo(404);
         assertThat(alice.send("POST", "/api/boards/" + betaBoard + "/elements", element).statusCode()).isEqualTo(404);
         assertThat(alice.send("PUT", "/api/boards/" + betaBoard + "/elements/" + betaElement, element).statusCode()).isEqualTo(404);
-        // own board id + foreign element id must not work either
+        // savos lentos id + svetimo elemento id irgi neturi veikti
         assertThat(alice.send("PUT", "/api/boards/" + alphaBoard + "/elements/" + betaElement, element).statusCode()).isEqualTo(404);
         assertThat(alice.send("POST", "/api/boards/" + betaBoard + "/elements/" + betaElement + "/run", null).statusCode()).isEqualTo(404);
         assertThat(alice.send("DELETE", "/api/boards/" + betaBoard + "/elements/" + betaElement, null).statusCode()).isEqualTo(404);
@@ -230,17 +231,17 @@ class BoardApiTest {
         TestSession alice = TestSession.demo(port, "alice");
         assertThatThrownBy(() -> alice.connect(betaBoard, null)).isInstanceOf(CompletionException.class);
         assertThatThrownBy(() -> TestSession.anonymous(port).connect(alphaBoard, null)).isInstanceOf(CompletionException.class);
-        // cross-site page cannot open a socket with the user's cookie
+        // kitos svetainės puslapis negali atidaryti socket'o su naudotojo slapuku
         assertThatThrownBy(() -> alice.connect(alphaBoard, "http://evil.example")).isInstanceOf(CompletionException.class);
 
-        // alice is subscribed to her own board only: bob's changes on Beta never reach her
+        // alice prenumeruoja tik savo lentą: bob pakeitimai Beta lentoje jos niekada nepasiekia
         TestSession.Socket aliceSocket = alice.connect(alphaBoard, null);
         TestSession bob = TestSession.demo(port, "bob");
         TestSession.Socket bobSocket = bob.connect(betaBoard, null);
         assertThat(bob.send("POST", "/api/boards/" + betaBoard + "/elements",
                 "{\"type\":\"TEXT\",\"x\":5,\"y\":5,\"width\":100,\"height\":50,\"content\":\"beta change\"}").statusCode())
                 .isEqualTo(201);
-        // control: the change was really published (bob gets it), it just must not reach alice
+        // kontrolė: pakeitimas tikrai buvo išsiųstas (bob jį gauna), jis tik neturi pasiekti alice
         assertThat(bobSocket.messages.poll(5, TimeUnit.SECONDS)).contains("beta change");
         assertThat(aliceSocket.messages.poll(1, TimeUnit.SECONDS)).isNull();
     }
@@ -264,15 +265,15 @@ class BoardApiTest {
         String id = created.body().replaceAll(".*\"id\":(\\d+).*", "$1");
         assertThat(carolSocket.messages.poll(5, TimeUnit.SECONDS)).contains("\"upsert\"", "\"shape\":\"RECT\"", "\"SHAPE\"");
 
-        // move + resize + change kind + label inside the shape
+        // perkėlimas + dydžio keitimas + formos keitimas + užrašas figūros viduje
         alice.send("PUT", "/api/boards/" + alphaBoard + "/elements/" + id,
                 "{\"type\":\"SHAPE\",\"x\":300,\"y\":20,\"width\":250,\"height\":180,\"content\":\"API\",\"shape\":\"CIRCLE\"}");
         assertThat(carolSocket.messages.poll(5, TimeUnit.SECONDS))
                 .contains("\"x\":300", "\"width\":250", "\"shape\":\"CIRCLE\"", "\"content\":\"API\"");
-        // persisted: a fresh load (page refresh) sees the change
+        // išsaugota: naujas įkėlimas (puslapio perkrovimas) mato pakeitimą
         assertThat(carol.send("GET", "/api/boards/" + alphaBoard, null).body()).contains("\"width\":250", "\"content\":\"API\"");
 
-        // shape kind is validated
+        // figūros forma tikrinama
         assertThat(alice.send("PUT", "/api/boards/" + alphaBoard + "/elements/" + id,
                 "{\"type\":\"SHAPE\",\"x\":1,\"y\":1,\"width\":100,\"height\":50,\"shape\":\"STAR\"}").statusCode()).isEqualTo(400);
         assertThat(alice.send("POST", "/api/boards/" + alphaBoard + "/elements",
@@ -281,7 +282,7 @@ class BoardApiTest {
         assertThat(alice.send("DELETE", "/api/boards/" + alphaBoard + "/elements/" + id, null).statusCode()).isEqualTo(204);
         assertThat(carolSocket.messages.poll(5, TimeUnit.SECONDS)).contains("\"delete\"", "\"id\":" + id);
 
-        // arrow: start point (x, y) and end point (endX, endY)
+        // rodyklė: pradžios taškas (x, y) ir galo taškas (endX, endY)
         var arrow = alice.send("POST", "/api/boards/" + alphaBoard + "/elements",
                 "{\"type\":\"ARROW\",\"x\":10,\"y\":10,\"width\":20,\"height\":20,\"endX\":200,\"endY\":90}");
         assertThat(arrow.statusCode()).isEqualTo(201);
@@ -295,7 +296,7 @@ class BoardApiTest {
         assertThat(alice.send("POST", "/api/boards/" + alphaBoard + "/elements",
                 "{\"type\":\"ARROW\",\"x\":10,\"y\":10,\"width\":20,\"height\":20,\"endX\":-1,\"endY\":5}").statusCode()).isEqualTo(400);
 
-        // arrow ends attach only to non-arrow elements of the same board
+        // rodyklės galai prisikabina tik prie tos pačios lentos ne rodyklės elementų
         String rect = alice.send("POST", "/api/boards/" + alphaBoard + "/elements",
                 "{\"type\":\"SHAPE\",\"x\":500,\"y\":500,\"width\":100,\"height\":60,\"shape\":\"RECT\"}").body()
                 .replaceAll(".*\"id\":(\\d+).*", "$1");
@@ -320,7 +321,7 @@ class BoardApiTest {
         long textElement = elements.findByBoardIdOrderById(alphaBoard).getFirst().getId();
         var notCode = alice.send("POST", "/api/boards/" + alphaBoard + "/elements/" + textElement + "/run", null);
         assertThat(notCode.statusCode()).isEqualTo(400);
-        // our own refusals carry their reason (ApiErrors), so the page can explain them to the person
+        // mūsų pačių atmetimai turi priežastį (ApiErrors), kad puslapis galėtų ją paaiškinti žmogui
         assertThat(notCode.body()).contains("\"message\":\"Only code elements can be run\"");
 
         TestSession noCsrf = TestSession.demo(port, "alice");

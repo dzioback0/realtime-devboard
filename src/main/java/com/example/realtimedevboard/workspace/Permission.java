@@ -1,15 +1,15 @@
 package com.example.realtimedevboard.workspace;
 
-/** What a workspace member may do. Each {@link WorkspaceRole} grants a fixed set of these. */
+/** Ką darbo erdvės narys gali daryti. Kiekviena {@link WorkspaceRole} suteikia fiksuotą šių teisių rinkinį. */
 public enum Permission {
-    /** Open the workspace's boards and receive live updates. */
+    /** Atidaryti darbo erdvės lentas ir gauti pakeitimus realiu laiku. */
     VIEW,
-    /** Add, change and delete board elements. */
+    /** Pridėti, keisti ir trinti lentos elementus. */
     EDIT,
-    /** Run code blocks in the sandbox. */
+    /** Vykdyti kodo blokus sandbox'e. */
     RUN,
-    /** Create boards. */
+    /** Kurti lentas. */
     MANAGE_BOARDS,
-    /** Change the workspace itself (plan, settings, members). */
+    /** Keisti pačią darbo erdvę: planą, svečių nustatymus, kvietimo kodą, prisijungimo užklausas. */
     MANAGE_WORKSPACE
 }

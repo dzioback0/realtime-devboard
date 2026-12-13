@@ -1,14 +1,14 @@
 package com.example.realtimedevboard.workspace;
 
 public enum JoinRequestStatus {
-    /** Waiting for an owner of the workspace. */
+    /** Laukia darbo erdvės savininko sprendimo. */
     PENDING,
     APPROVED,
     DECLINED,
-    /** The guest gave up. */
+    /** Svečias atsisakė. */
     CANCELLED,
-    /** Nobody answered in time; never stored, computed from createdAt. */
+    /** Niekas laiku neatsakė; DB nesaugoma, apskaičiuojama iš createdAt. */
     EXPIRED,
-    /** Approved and the guest's session was created; a request can be claimed once only. */
+    /** Priimta ir svečio sesija sukurta; užklausą atsiimti galima tik kartą. */
     CLAIMED
 }

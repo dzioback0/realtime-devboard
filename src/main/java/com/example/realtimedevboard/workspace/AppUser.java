@@ -18,7 +18,7 @@ public class AppUser {
     @Column(nullable = false, unique = true)
     private String username;
 
-    /** BCrypt hash (delegating encoder format, e.g. {bcrypt}$2a$...). */
+    /** BCrypt maiša (delegating encoder formatas, pvz. {bcrypt}$2a$...). */
     @Column(nullable = false)
     private String passwordHash;
 

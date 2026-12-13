@@ -13,7 +13,7 @@ import java.util.Optional;
 
 interface JoinRequestRepository extends JpaRepository<JoinRequest, Long> {
 
-    /** Row lock: two owners clicking at the same moment are handled one after the other, so the first decision wins. */
+    /** Eilutės užraktas: jei du savininkai paspaudžia tuo pačiu metu, jų veiksmai vykdomi vienas po kito ir laimi pirmas sprendimas. */
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("select r from JoinRequest r where r.id = :id")
     Optional<JoinRequest> findForUpdate(@Param("id") Long id);
@@ -24,7 +24,7 @@ interface JoinRequestRepository extends JpaRepository<JoinRequest, Long> {
             order by r.id""")
     List<JoinRequest> findWaiting(@Param("workspaceId") Long workspaceId, @Param("pending") JoinRequestStatus pending,
                                   @Param("since") Instant since);
-    /** Requests that created a guest account long enough ago (GuestCleanup checks whether its session is alive). */
+    /** Užklausos, kurios sukūrė svečio paskyrą pakankamai seniai (GuestCleanup tikrina, ar jos sesija dar gyva). */
     @Query("select r from JoinRequest r join fetch r.guest where r.createdAt < :before")
     List<JoinRequest> findWithGuestCreatedBefore(@Param("before") Instant before);
 
