@@ -18,8 +18,13 @@
     <span id="role" class="role"></span>
     <span id="plan" class="plan" title="Team'o planas"></span>
     <button id="plan-switch" type="button" hidden></button>
+    <span id="invite" class="invite" hidden>Kvietimas: <code id="invite-code"></code>
+        <button id="invite-copy" type="button">Kopijuoti nuorodą</button>
+        <button id="invite-new" type="button">Naujas kodas</button></span>
+    <button id="requests" class="requests" type="button" hidden aria-label="Svečių užklausos">🔔 <span id="requests-count">0</span></button>
     <button id="logout" type="button">Atsijungti</button>
 </header>
+<div id="requests-panel" class="requests-panel" role="region" aria-label="Svečių užklausos" hidden></div>
 <nav id="toolbar">
     <button type="button" data-add="TEXT">+ Tekstas</button>
     <button type="button" data-add="SHAPE" data-shape="RECT">+ Stačiakampis</button>

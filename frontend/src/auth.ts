@@ -1,6 +1,6 @@
 // Log in, Register and Join as a guest pages (served by AuthPageController).
-// Log in posts the form to Spring Security, Register calls POST /api/register;
-// join requests are UI only until their REST endpoints exist.
+// Log in posts the form to Spring Security, Register calls POST /api/register,
+// Join as a guest calls /api/join-requests.
 
 const params = new URLSearchParams(location.search);
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T | null;
@@ -80,26 +80,48 @@ registerForm?.addEventListener('submit', async event => {
 });
 
 // ---------- join as a guest ----------
+// POST /api/join-requests, then poll its status every 2 s with the request's own token (X-Join-Token).
+// When an owner approves, /claim turns this browser into the guest's logged-in session.
 
 type JoinState = 'form' | 'waiting' | 'approved' | 'declined' | 'expired';
+type JoinStatus = 'PENDING' | 'APPROVED' | 'DECLINED' | 'CANCELLED' | 'EXPIRED' | 'CLAIMED';
 const JOIN_STATES: JoinState[] = ['form', 'waiting', 'approved', 'declined', 'expired'];
-const REQUEST_LIFETIME_MS = 5 * 60 * 1000;
+const POLL_MS = 2000;
+
+interface JoinRequest {
+    id: number;
+    token: string;
+    expiresAt: string;
+    name: string;
+    code: string;
+}
 
 const joinForm = byId<HTMLFormElement>('join-form');
+let request: JoinRequest | null = null;
 let countdownTimer: number | undefined;
+let pollTimer: number | undefined;
+
+async function joinApi(method: string, path: string, body?: unknown): Promise<Response> {
+    const headers: Record<string, string> = {'Content-Type': 'application/json', 'X-XSRF-TOKEN': csrfToken()};
+    if (request) headers['X-Join-Token'] = request.token;
+    return fetch(path, {method, headers, body: body === undefined ? undefined : JSON.stringify(body)});
+}
 
 function showJoinState(state: JoinState) {
     document.querySelectorAll<HTMLElement>('section[data-state]').forEach(section => {
         section.hidden = section.dataset.state !== state;
     });
     window.clearInterval(countdownTimer);
-    if (state === 'waiting') startCountdown();
+    window.clearTimeout(pollTimer);
+    if (state === 'waiting') {
+        startCountdown(request ? Date.parse(request.expiresAt) : Date.now() + 5 * 60 * 1000);
+        if (request) pollTimer = window.setTimeout(poll, POLL_MS);
+    }
     document.querySelector<HTMLElement>(`section[data-state="${state}"] h1`)?.focus();
 }
 
-function startCountdown() {
+function startCountdown(end: number) {
     const label = byId<HTMLElement>('countdown')!;
-    const end = Date.now() + REQUEST_LIFETIME_MS;
     const tick = () => {
         const left = Math.max(0, end - Date.now());
         const seconds = Math.ceil(left / 1000);
@@ -116,11 +138,78 @@ function fillWaiting(name: string, code: string) {
     byId<HTMLElement>('waiting-code')!.textContent = code;
 }
 
+async function poll() {
+    if (!request) return;
+    try {
+        const response = await joinApi('GET', `/api/join-requests/${request.id}`);
+        if (!response.ok) {
+            showJoinState('form');
+            return;
+        }
+        const {status} = await response.json() as { status: JoinStatus };
+        if (status === 'APPROVED') {
+            showJoinState('approved');
+            await claim();
+        } else if (status === 'DECLINED') {
+            showJoinState('declined');
+        } else if (status === 'EXPIRED') {
+            showJoinState('expired');
+        } else if (status === 'CANCELLED') {
+            showJoinState('form');
+        } else {
+            pollTimer = window.setTimeout(poll, POLL_MS);
+        }
+    } catch {
+        pollTimer = window.setTimeout(poll, POLL_MS); // network hiccup: keep waiting
+    }
+}
+
+/** Approved: the server logs this browser in as the guest; then open the board from the invite link. */
+async function claim() {
+    if (!request) return;
+    const response = await joinApi('POST', `/api/join-requests/${request.id}/claim`);
+    if (!response.ok) {
+        showJoinState('form');
+        return;
+    }
+    const {boardId} = await response.json() as { boardId?: number };
+    location.href = boardId ? `/#board=${boardId}` : '/';
+}
+
+async function sendRequest(name: string, code: string) {
+    const name_ = byId<HTMLInputElement>('guest-name')!;
+    const code_ = byId<HTMLInputElement>('guest-code')!;
+    const board = Number(params.get('board')) || undefined;
+    request = null;
+    const response = await joinApi('POST', '/api/join-requests', {name, code, boardId: board});
+    if (response.status === 201) {
+        const created = await response.json() as { id: number; token: string; expiresAt: string };
+        request = {...created, name, code};
+        fillWaiting(name, code.toLowerCase());
+        showJoinState('waiting');
+        return;
+    }
+    showJoinState('form');
+    if (response.status === 404) {
+        showFieldError(code_, 'No team uses this invite code. Check it with the owner.');
+    } else if (response.status === 409) {
+        showFieldError(name_, 'This name belongs to a registered user. Pick another one.');
+    } else if (response.status === 400) {
+        showFieldError(name_, 'Use 2–32 letters, digits or spaces.');
+    } else if (response.status === 429) {
+        showFieldError(code_, 'This team has too many waiting requests. Try again in a few minutes.');
+    } else {
+        showFieldError(code_, response.status === 403
+            ? 'Your session expired. Reload the page and try again.'
+            : 'Something went wrong. Try again.');
+    }
+}
+
 if (joinForm) {
     const name = byId<HTMLInputElement>('guest-name')!;
     const code = byId<HTMLInputElement>('guest-code')!;
 
-    // An invite link can carry the code: /join?code=k7f2-x9qa
+    // An invite link carries the code (and the board): /join?code=k7f2-x9qa&board=5
     code.value = params.get('code') ?? '';
     name.addEventListener('input', () => showFieldError(name, null));
     code.addEventListener('input', () => showFieldError(code, null));
@@ -134,15 +223,23 @@ if (joinForm) {
             firstInvalid.focus();
             return;
         }
-        // TODO: POST /api/join-requests and poll its status; until then the waiting screen is local only.
-        fillWaiting(name.value.trim(), code.value.trim().toLowerCase());
-        showJoinState('waiting');
+        sendRequest(name.value.trim(), code.value.trim())
+            .catch(() => showFieldError(code, 'The server cannot be reached. Try again.'));
     });
 
-    byId('cancel-request')?.addEventListener('click', () => showJoinState('form'));
-    byId('send-again')?.addEventListener('click', () => showJoinState('waiting'));
+    byId('cancel-request')?.addEventListener('click', () => {
+        const cancelling = request;
+        showJoinState('form');
+        if (cancelling) joinApi('DELETE', `/api/join-requests/${cancelling.id}`).catch(() => undefined);
+        request = null;
+    });
+    byId('send-again')?.addEventListener('click', () => {
+        const previous = request;
+        if (previous) sendRequest(previous.name, previous.code).catch(() => showJoinState('form'));
+        else showJoinState('form');
+    });
 
-    // Design check: /join?preview=waiting|approved|declined|expired shows that state with sample data.
+    // Design check without a server round trip: /join?preview=waiting|approved|declined|expired
     const preview = params.get('preview') as JoinState | null;
     if (preview && JOIN_STATES.includes(preview)) {
         fillWaiting('Tom', 'k7f2-x9qa');

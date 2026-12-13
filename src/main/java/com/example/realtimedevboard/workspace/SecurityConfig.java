@@ -2,6 +2,7 @@ package com.example.realtimedevboard.workspace;
 
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.core.userdetails.User;
@@ -22,6 +23,10 @@ public class SecurityConfig {
         http.authorizeHttpRequests(auth -> auth
                         // our own account pages (AuthPageController) and the files they load
                         .requestMatchers("/api/health", "/api/register", "/login", "/register", "/join", "/auth.css", "/auth.js", "/error").permitAll()
+                        // the guest side of join requests (the guest has no account yet; approve/decline stay protected)
+                        .requestMatchers(HttpMethod.POST, "/api/join-requests", "/api/join-requests/*/claim").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/join-requests/*").permitAll()
+                        .requestMatchers(HttpMethod.DELETE, "/api/join-requests/*").permitAll()
                         .anyRequest().authenticated())
                 // POST /login is still handled by Spring Security; only the page is ours
                 .formLogin(form -> form.loginPage("/login").defaultSuccessUrl("/", true))

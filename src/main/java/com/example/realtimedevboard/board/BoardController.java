@@ -69,8 +69,9 @@ public class BoardController {
     record WorkspaceView(Long id, String name, WorkspaceRole role, Plan plan, List<BoardSummary> boards) {
     }
 
+    /** inviteCode is null for everyone but the owner. */
     record BoardView(Long id, String name, Long workspaceId, String workspaceName, WorkspaceRole role, Plan plan,
-                     List<BoardElement> elements) {
+                     String inviteCode, List<BoardElement> elements) {
     }
 
     /** A board the caller may use, its (already loaded) workspace, and the caller's role there. */
@@ -137,8 +138,9 @@ public class BoardController {
         Access access = access(boardId, user, Permission.VIEW);
         Board board = access.board();
         Workspace workspace = access.workspace();
+        String inviteCode = access.role().allows(Permission.MANAGE_WORKSPACE) ? workspace.getInviteCode() : null;
         return new BoardView(board.getId(), board.getName(), workspace.getId(), workspace.getName(), access.role(),
-                workspace.getPlan(), elements.findByBoardIdOrderById(boardId));
+                workspace.getPlan(), inviteCode, elements.findByBoardIdOrderById(boardId));
     }
 
     @PostMapping("/boards/{boardId}/elements")

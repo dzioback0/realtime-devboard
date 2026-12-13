@@ -40,6 +40,8 @@ interface BoardView {
     workspaceName: string;
     role: Role;
     plan: Plan;
+    /** Only the owner gets it; null for everyone else. */
+    inviteCode: string | null;
     elements: BoardElement[];
 }
 
@@ -49,6 +51,12 @@ interface WorkspaceView {
     role: Role;
     plan: Plan;
     boards: { id: number; name: string }[];
+}
+
+interface WaitingGuest {
+    id: number;
+    name: string;
+    createdAt: string;
 }
 
 type BoardEvent = { type: 'upsert'; element: BoardElement } | { type: 'delete'; id: number };
@@ -472,6 +480,7 @@ async function openBoard(boardId: number) {
     const planSwitch = $<HTMLButtonElement>('plan-switch');
     planSwitch.hidden = board.role !== 'OWNER';
     planSwitch.textContent = board.plan === 'FREE' ? 'Pereiti į PRO' : 'Pereiti į FREE';
+    showOwnerTools(board);
     location.hash = `board=${board.id}`;
     select.value = String(board.id);
     boardEl.replaceChildren();
@@ -525,6 +534,79 @@ async function newBoard() {
     await loadBoards(board.id);
 }
 
+// ---------- guests: invite code and join requests (owner only) ----------
+
+let requestsTimer: number | undefined;
+let seenRequests = new Set<number>();
+
+function showOwnerTools(board: BoardView) {
+    const owner = board.inviteCode !== null;
+    $<HTMLElement>('invite').hidden = !owner;
+    $<HTMLElement>('requests').hidden = !owner;
+    window.clearInterval(requestsTimer);
+    if (!owner) {
+        $<HTMLElement>('requests-panel').hidden = true;
+        return;
+    }
+    $<HTMLElement>('invite-code').textContent = board.inviteCode;
+    seenRequests = new Set();
+    refreshRequests().catch(showError);
+    // polling, not WebSocket: simple, and a few seconds of delay do not matter here
+    requestsTimer = window.setInterval(() => refreshRequests().catch(() => undefined), 5000);
+}
+
+async function refreshRequests() {
+    if (!current || current.inviteCode === null) return;
+    const waiting = await api<WaitingGuest[]>('GET', `/api/workspaces/${current.workspaceId}/join-requests`);
+    $<HTMLElement>('requests-count').textContent = String(waiting.length);
+    $<HTMLElement>('requests').classList.toggle('has-requests', waiting.length > 0);
+    const panel = $<HTMLElement>('requests-panel');
+    panel.replaceChildren(...waiting.map(r => {
+        const row = document.createElement('div');
+        row.className = 'request';
+        const text = document.createElement('span');
+        // textContent, never innerHTML: the name was typed by an anonymous visitor
+        text.textContent = `Svečias ${r.name} nori prisijungti prie ${current!.workspaceName}`;
+        row.append(text,
+            button('Priimti', 'accept', () => decide(r.id, 'approve').catch(showError)),
+            button('Atmesti', 'decline', () => decide(r.id, 'decline').catch(showError)));
+        return row;
+    }));
+    if (waiting.length === 0) {
+        const empty = document.createElement('p');
+        empty.textContent = 'Laukiančių užklausų nėra';
+        panel.append(empty);
+    }
+    // a new request opens the panel by itself
+    if (waiting.some(r => !seenRequests.has(r.id))) panel.hidden = false;
+    seenRequests = new Set(waiting.map(r => r.id));
+}
+
+async function decide(id: number, action: 'approve' | 'decline') {
+    await api('POST', `/api/join-requests/${id}/${action}`);
+    await refreshRequests();
+}
+
+async function copyInviteLink() {
+    if (!current?.inviteCode) return;
+    const link = `${location.origin}/join?code=${encodeURIComponent(current.inviteCode)}&board=${current.id}`;
+    // http on a LAN address is not a "secure context", so the clipboard API is missing there
+    if (navigator.clipboard && window.isSecureContext) {
+        await navigator.clipboard.writeText(link);
+        $<HTMLButtonElement>('invite-copy').textContent = 'Nukopijuota ✓';
+        window.setTimeout(() => $<HTMLButtonElement>('invite-copy').textContent = 'Kopijuoti nuorodą', 1500);
+    } else {
+        prompt('Nukopijuokite kvietimo nuorodą:', link);
+    }
+}
+
+async function newInviteCode() {
+    if (!current || !confirm('Senas kodas ir nuorodos nustos veikti. Sukurti naują kodą?')) return;
+    const {inviteCode} = await api<{ inviteCode: string }>('POST', `/api/workspaces/${current.workspaceId}/invite-code`);
+    current.inviteCode = inviteCode;
+    $<HTMLElement>('invite-code').textContent = inviteCode;
+}
+
 /** Owner only (the server answers 403 to anyone else); applies from the next Run. */
 async function switchPlan() {
     if (!current) return;
@@ -542,6 +624,12 @@ async function logout() {
 async function start() {
     $<HTMLButtonElement>('logout').addEventListener('click', () => logout().catch(showError));
     $<HTMLButtonElement>('plan-switch').addEventListener('click', () => switchPlan().catch(showError));
+    $<HTMLButtonElement>('invite-copy').addEventListener('click', () => copyInviteLink().catch(showError));
+    $<HTMLButtonElement>('invite-new').addEventListener('click', () => newInviteCode().catch(showError));
+    $<HTMLButtonElement>('requests').addEventListener('click', () => {
+        const panel = $<HTMLElement>('requests-panel');
+        panel.hidden = !panel.hidden;
+    });
     const me = await api<{ username: string }>('GET', '/api/me');
     $<HTMLElement>('user').textContent = me.username;
     select.addEventListener('change', () => openBoard(Number(select.value)).catch(showError));

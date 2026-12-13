@@ -54,8 +54,16 @@ class TestSession {
     }
 
     HttpResponse<String> send(String method, String path, String json) throws Exception {
+        return send(method, path, json, null, null);
+    }
+
+    /** Like send, plus one extra request header (e.g. a join request's X-Join-Token). */
+    HttpResponse<String> send(String method, String path, String json, String header, String value) throws Exception {
         HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(base + path)).timeout(Duration.ofSeconds(60))
                 .method(method, json == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(json));
+        if (header != null) {
+            b.header(header, value);
+        }
         if (json != null) {
             b.header("Content-Type", "application/json");
         }

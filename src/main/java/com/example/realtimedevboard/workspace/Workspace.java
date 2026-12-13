@@ -28,6 +28,10 @@ public class Workspace {
     @ColumnDefault("'FREE'")
     private Plan plan = Plan.FREE;
 
+    /** Shared by the owner so a guest can ask to join (see JoinRequest). Random, so it cannot be guessed. */
+    @Column(unique = true, length = 16)
+    private String inviteCode = Secrets.inviteCode();
+
     protected Workspace() {
     }
 
@@ -50,6 +54,15 @@ public class Workspace {
 
     public Plan getPlan() {
         return plan;
+    }
+
+    public String getInviteCode() {
+        return inviteCode;
+    }
+
+    /** The old code stops working at once (e.g. it was shared with the wrong people). */
+    public void regenerateInviteCode() {
+        this.inviteCode = Secrets.inviteCode();
     }
 
     /** Demo plan switch: there is no payment integration, the owner simply picks the plan. */
