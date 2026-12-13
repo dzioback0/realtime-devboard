@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="lt">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Join as a guest · Realtime DevBoard</title>
+    <title>Prisijungimas svečiu · Realtime DevBoard</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
     <link rel="stylesheet" href="/auth.css">
@@ -17,10 +17,10 @@
             <span class="brand-name">Realtime DevBoard</span>
         </div>
         <div class="panel">
-            <nav class="tabs" aria-label="Account screens">
-                <a class="tab" href="/login">Log in</a>
-                <a class="tab" href="/register">Register</a>
-                <a class="tab" href="/join" aria-current="page">Join as a guest</a>
+            <nav class="tabs" aria-label="Paskyros langai">
+                <a class="tab" href="/login">Prisijungti</a>
+                <a class="tab" href="/register">Registruotis</a>
+                <a class="tab" href="/join" aria-current="page">Svečias</a>
             </nav>
             <div class="panel-body">
 
@@ -28,59 +28,59 @@
                      Every state below can be previewed with /join?preview=waiting|approved|declined|expired -->
 
                 <section data-state="form">
-                    <h1 tabindex="-1">Join as a guest</h1>
-                    <p class="lead">Use an invite code from the workspace owner.</p>
+                    <h1 tabindex="-1">Prisijunk kaip svečias</h1>
+                    <p class="lead">Įvesk kvietimo kodą, kurį gavai iš erdvės savininko.</p>
                     <form id="join-form" class="form" novalidate data-csrf="{{CSRF}}">
                         <div class="field">
-                            <label for="guest-name">Name</label>
-                            <input id="guest-name" name="name" class="input" required maxlength="40" placeholder="Username">
+                            <label for="guest-name">Vardas</label>
+                            <input id="guest-name" name="name" class="input" required maxlength="40" placeholder="Tavo vardas">
                             <p id="guest-name-error" class="field-error" hidden></p>
                         </div>
                         <div class="field">
-                            <label for="guest-code">Invite code</label>
+                            <label for="guest-code">Kvietimo kodas</label>
                             <input id="guest-code" name="code" class="input mono" required maxlength="24" placeholder="a1b2-c3d4" autocomplete="off">
                             <p id="guest-code-error" class="field-error" hidden></p>
                         </div>
-                        <button class="btn btn-primary btn-block" type="submit">Send join request</button>
+                        <button class="btn btn-primary btn-block" type="submit">Siųsti prašymą</button>
                     </form>
                     <div class="links">
                         <a class="btn btn-quiet" href="/login">
                             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m6-6-6 6 6 6"/></svg>
-                            Back to log in
+                            Grįžti į prisijungimą
                         </a>
                     </div>
                 </section>
 
                 <section data-state="waiting" class="status" hidden>
                     <span class="status-icon tone-accent"><span class="spinner" aria-hidden="true"></span></span>
-                    <h1 tabindex="-1">Join request sent. Waiting for the workspace owner…</h1>
-                    <p class="muted">As: <span id="waiting-name"></span> · Code: <code id="waiting-code"></code></p>
-                    <p id="countdown" class="countdown" aria-label="Time remaining">5:00</p>
-                    <div class="actions"><button id="cancel-request" class="btn btn-secondary" type="button">Cancel request</button></div>
+                    <h1 tabindex="-1">Prašymas išsiųstas. Laukiama erdvės savininko atsakymo…</h1>
+                    <p class="muted">Vardas: <span id="waiting-name"></span> · Kodas: <code id="waiting-code"></code></p>
+                    <p id="countdown" class="countdown" aria-label="Liko laiko">5:00</p>
+                    <div class="actions"><button id="cancel-request" class="btn btn-secondary" type="button">Atšaukti prašymą</button></div>
                 </section>
 
                 <section data-state="approved" class="status" hidden>
                     <span class="status-icon tone-good"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg></span>
-                    <h1 tabindex="-1">You're in! Opening the board…</h1>
+                    <h1 tabindex="-1">Esi viduje! Atidaroma lenta…</h1>
                 </section>
 
                 <section data-state="declined" class="status" hidden>
                     <span class="status-icon tone-bad"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m6 6 12 12M6 18 18 6"/></svg></span>
-                    <h1 tabindex="-1">The owner declined your request</h1>
+                    <h1 tabindex="-1">Savininkas atmetė tavo prašymą</h1>
                     <div class="actions">
                         <a class="btn btn-quiet" href="/login">
                             <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M20 12H4m6-6-6 6 6 6"/></svg>
-                            Back to log in
+                            Grįžti į prisijungimą
                         </a>
                     </div>
                 </section>
 
                 <section data-state="expired" class="status" hidden>
                     <span class="status-icon tone-accent"><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-5v5l3 2"/></svg></span>
-                    <h1 tabindex="-1">The owner did not answer within 5 minutes</h1>
+                    <h1 tabindex="-1">Savininkas neatsakė per 5 minutes</h1>
                     <div class="actions">
-                        <button id="send-again" class="btn btn-primary" type="button">Send again</button>
-                        <a class="btn btn-secondary" href="/login">Back</a>
+                        <button id="send-again" class="btn btn-primary" type="button">Siųsti dar kartą</button>
+                        <a class="btn btn-secondary" href="/login">Atgal</a>
                     </div>
                 </section>
 

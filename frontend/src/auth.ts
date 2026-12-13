@@ -39,7 +39,7 @@ function addPasswordToggles() {
         const show = (visible: boolean) => {
             input.type = visible ? 'text' : 'password';
             eye.setAttribute('aria-pressed', String(visible));
-            eye.setAttribute('aria-label', visible ? 'Hide password' : 'Show password');
+            eye.setAttribute('aria-label', visible ? 'Slėpti slaptažodį' : 'Rodyti slaptažodį');
             eye.replaceChildren(eyeIcon(visible));
         };
         eye.addEventListener('click', () => {
@@ -91,9 +91,11 @@ registerForm?.addEventListener('submit', async event => {
     const notice = byId<HTMLParagraphElement>('register-notice')!;
 
     showFieldError(username, /^[A-Za-z0-9_.-]{3,32}$/.test(username.value.trim()) ? null
-        : 'Use 3–32 letters, digits, dots, dashes or underscores.');
-    showFieldError(password, password.value.length >= 8 ? null : 'Password is too short. Use at least 8 characters.');
-    showFieldError(repeat, repeat.value === password.value ? null : 'Passwords do not match.');
+        : 'Naudok 3–32 lotyniškas raides (be ą, č, ę…), skaitmenis, taškus, brūkšnelius ar pabraukimus.');
+    const passwordBytes = new TextEncoder().encode(password.value).length;
+    showFieldError(password, password.value.length < 8 ? 'Slaptažodis per trumpas: reikia bent 8 simbolių.'
+        : passwordBytes > 72 ? 'Slaptažodis per ilgas: daugiausia 72 baitai (lietuviška raidė užima 2).' : null);
+    showFieldError(repeat, repeat.value === password.value ? null : 'Slaptažodžiai nesutampa.');
     const valid = registerForm.querySelectorAll('[aria-invalid="true"]').length === 0;
 
     notice.hidden = true;
@@ -112,15 +114,15 @@ registerForm?.addEventListener('submit', async event => {
             return;
         }
         if (response.status === 409) {
-            showFieldError(username, 'This username is already taken.');
+            showFieldError(username, 'Toks vartotojo vardas jau užimtas.');
         } else {
             notice.textContent = response.status === 403
-                ? 'Your session expired. Reload the page and try again.'
-                : 'Registration failed. Check the fields and try again.';
+                ? 'Sesija baigėsi. Perkrauk puslapį ir pabandyk dar kartą.'
+                : 'Registracija nepavyko. Patikrink laukus ir pabandyk dar kartą.';
             notice.hidden = false;
         }
     } catch {
-        notice.textContent = 'The server cannot be reached. Try again.';
+        notice.textContent = 'Nepavyksta pasiekti serverio. Pabandyk dar kartą.';
         notice.hidden = false;
     } finally {
         submit.disabled = false;
@@ -239,17 +241,17 @@ async function sendRequest(name: string, code: string) {
     }
     showJoinState('form');
     if (response.status === 404) {
-        showFieldError(code_, 'No team uses this invite code. Check it with the owner.');
+        showFieldError(code_, 'Toks kvietimo kodas nerastas. Pasitikslink jį su savininku.');
     } else if (response.status === 409) {
-        showFieldError(name_, 'This name belongs to a registered user. Pick another one.');
+        showFieldError(name_, 'Šis vardas priklauso registruotam vartotojui. Pasirink kitą.');
     } else if (response.status === 400) {
-        showFieldError(name_, 'Use 2–32 letters, digits or spaces.');
+        showFieldError(name_, 'Naudok 2–32 raides, skaitmenis ar tarpus.');
     } else if (response.status === 429) {
-        showFieldError(code_, 'This team has too many waiting requests. Try again in a few minutes.');
+        showFieldError(code_, 'Šiai erdvei laukia per daug prašymų. Pabandyk po kelių minučių.');
     } else {
         showFieldError(code_, response.status === 403
-            ? 'Your session expired. Reload the page and try again.'
-            : 'Something went wrong. Try again.');
+            ? 'Sesija baigėsi. Perkrauk puslapį ir pabandyk dar kartą.'
+            : 'Kažkas nepavyko. Pabandyk dar kartą.');
     }
 }
 
@@ -264,15 +266,15 @@ if (joinForm) {
 
     joinForm.addEventListener('submit', event => {
         event.preventDefault();
-        showFieldError(name, name.value.trim() ? null : 'Enter your name to continue.');
-        showFieldError(code, code.value.trim() ? null : 'Enter the invite code from the workspace owner.');
+        showFieldError(name, name.value.trim() ? null : 'Įvesk savo vardą.');
+        showFieldError(code, code.value.trim() ? null : 'Įvesk kvietimo kodą, kurį gavai iš erdvės savininko.');
         const firstInvalid = joinForm.querySelector<HTMLInputElement>('[aria-invalid="true"]');
         if (firstInvalid) {
             firstInvalid.focus();
             return;
         }
         sendRequest(name.value.trim(), code.value.trim())
-            .catch(() => showFieldError(code, 'The server cannot be reached. Try again.'));
+            .catch(() => showFieldError(code, 'Nepavyksta pasiekti serverio. Pabandyk dar kartą.'));
     });
 
     byId('cancel-request')?.addEventListener('click', () => {

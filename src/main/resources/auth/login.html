@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="en">
+<html lang="lt">
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Log in · Realtime DevBoard</title>
+    <title>Prisijungimas · Realtime DevBoard</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
     <link rel="stylesheet" href="/auth.css">
@@ -17,46 +17,46 @@
             <span class="brand-name">Realtime DevBoard</span>
         </div>
         <div class="panel">
-            <nav class="tabs" aria-label="Account screens">
-                <a class="tab" href="/login" aria-current="page">Log in</a>
-                <a class="tab" href="/register">Register</a>
-                <a class="tab" href="/join">Join as a guest</a>
+            <nav class="tabs" aria-label="Paskyros langai">
+                <a class="tab" href="/login" aria-current="page">Prisijungti</a>
+                <a class="tab" href="/register">Registruotis</a>
+                <a class="tab" href="/join">Prisijungti kaip svečias</a>
             </nav>
             <div class="panel-body">
-                <h1>Log in to DevBoard</h1>
-                <p class="lead">Pick up where you left off on your boards.</p>
+                <h1>Prisijunk prie DevBoard</h1>
+                <p class="lead">Tęsk darbą savo lentose ten, kur baigei.</p>
 
                 <div id="login-error" class="alert alert-error" role="alert" hidden>
                     <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-1v6m0-10v.1"/></svg>
-                    Incorrect username or password.
+                    Neteisingas vartotojo vardas arba slaptažodis.
                 </div>
                 <div id="logged-out" class="alert alert-info" role="status" hidden>
                     <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9-1v6m0-10v.1"/></svg>
-                    You have been logged out
+                    Atsijungei.
                 </div>
 
                 <div id="registered" class="alert alert-info" role="status" hidden>
                     <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 4 4L19 6"/></svg>
-                    Account created. Log in to continue.
+                    Paskyra sukurta. Prisijunk, kad galėtum tęsti.
                 </div>
 
                 <!-- Posted to Spring Security's form login (POST /login). Works without JavaScript. -->
                 <form class="form" method="post" action="/login">
                     <input type="hidden" name="_csrf" value="{{CSRF}}">
                     <div class="field">
-                        <label for="username">Username</label>
-                        <input id="username" name="username" class="input" required maxlength="40" autocomplete="username" placeholder="Your username" autofocus>
+                        <label for="username">Vartotojo vardas</label>
+                        <input id="username" name="username" class="input" required maxlength="40" autocomplete="username" placeholder="Tavo vartotojo vardas" autofocus>
                     </div>
                     <div class="field">
-                        <label for="password">Password</label>
-                        <input id="password" name="password" class="input" type="password" required autocomplete="current-password" placeholder="Your password">
+                        <label for="password">Slaptažodis</label>
+                        <input id="password" name="password" class="input" type="password" required autocomplete="current-password" placeholder="Tavo slaptažodis">
                     </div>
-                    <button class="btn btn-primary btn-block" type="submit">Log in</button>
+                    <button class="btn btn-primary btn-block" type="submit">Prisijungti</button>
                 </form>
 
                 <div class="links">
-                    <a class="btn btn-quiet link-accent" href="/register">Create an account</a>
-                    <a class="btn btn-quiet" href="/join">Join as a guest</a>
+                    <a class="btn btn-quiet link-accent" href="/register">Sukurti paskyrą</a>
+                    <a class="btn btn-quiet" href="/join">Prisijungti kaip svečias</a>
                 </div>
             </div>
         </div>
